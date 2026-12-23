@@ -1,0 +1,47 @@
+# O2N-Cheats
+
+[English](README.md) | 简体中文
+
+**O2N-Cheats** 是面向 **Ounce2NX** 的通用多游戏金手指工具，无需修改 Ounce2NX 运行时本体，提供两种形态：
+
+- **`O2N-Cheats.ovl`**：Ultrahand / Tesla 侧边栏插件，支持**游戏内实时开关**（基于轻量 RW 控制块 + 大气层 `dmnt:cht`）与离线 `game.ini` 区块管理。
+- **`O2N-Cheats.nro`**：相册 Homebrew 独立版（离线 `game.ini` 区块管理）。
+
+## 安装与使用
+
+1. 将 `O2N-Cheats.ovl` 放到 SD 卡 `/switch/.overlays/`（`O2N-Cheats.nro` 可选放到 `/switch/`）。
+2. 将对应游戏的 `cheats.ini` 放到 `/switch/ounce2nx/games/<游戏目录>/cheats.ini`（或 `/switch/ounce2nx/cheats/<游戏目录>.ini`）。
+3. **首次启用实时金手指**：在主界面唤出 Ultrahand → `O2N-Cheats` → 选择游戏 → 进入「设置下次启动时的档位」→ **保存区块**（将共享钩子写入 `game.ini` 及 `updates/*/game.ini` 的 `# BEGIN O2N-CHEATS ... # END O2N-CHEATS` 区块）。
+4. **游戏内实时切换**：进游戏后随时唤出 `O2N-Cheats`，顶部变为**实时模式**后按 `A` 即可立即生效，无需重启游戏。
+
+## 内置示例配置
+
+- [Persona 3 Reload (v262144)](examples/persona-3-reload/cheats.ini)：11 项实时金手指（无敌、秒杀、伤害倍率、无限 SP/神通法、经验倍率含最大、金钱倍率含最大、扣钱保护、战斗消耗品不减、100% 抽卡、不遇敌）。
+- [Donkey Kong Bananza (3.2.0)](examples/donkey-kong-bananza/cheats.ini)：23 组 / 27 项离线金手指。
+
+## 实时模式原理
+
+- 传统大气层 `.txt` 金手指无法在 Ounce2NX 下直接使用，因为 `dmnt:cht` 看到的 Build ID 与 `main` 基址属于 Ounce2NX 引导器而非游戏本体。
+- `O2N-Cheats` 在启动时挂载轻量原生 AArch64 事件钩子，并在 `main` 末尾零填充 BSS 页尾发布 4 字节对齐的 RW 控制块（`16B magic` + `"O2N1"` + 槽位数 + 槽位数组）。
+- 唤出侧边栏时，`O2N-Cheats.ovl` 通过 4 KiB 尾部快扫毫秒级定位控制块，切换开关只写入 4 字节槽位值，全程零每帧轮询开销。
+- 详细技术实现与控制块协议见 [docs/ARCHITECTURE.zh-CN.md](docs/ARCHITECTURE.zh-CN.md)；新增游戏金手指的快捷制作流程见 [AGENTS.md](AGENTS.md)。
+
+## 从源码构建
+
+需要 **devkitA64 / libnx**（可使用 `devkitpro/devkita64:latest` Docker 镜像）并将 [`WerWolv/libtesla`](https://github.com/WerWolv/libtesla) 克隆至 `external/libtesla`：
+
+```sh
+git clone --depth 1 https://github.com/WerWolv/libtesla external/libtesla
+make          # 生成 build/O2N-Cheats.nro
+make ovl      # 生成 build/O2N-Cheats.ovl
+```
+
+## 宿主单元测试
+
+```sh
+make test
+```
+
+## 许可证
+
+[MIT](LICENSE)

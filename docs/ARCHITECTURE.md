@@ -1,6 +1,6 @@
 # O2N-Cheats Architecture & Implementation
 
-English | [中文实现原理](#中文实现原理)
+English | [简体中文](ARCHITECTURE.zh-CN.md)
 
 This document explains how **O2N-Cheats** provides both offline `game.ini` cheat management and **zero-polling, in-game live toggling** for Switch 2 titles running under **Ounce2NX** on Switch 1.
 
@@ -108,15 +108,3 @@ Before writing, `o2n_cheats_live_write()` re-verifies the PID and control block 
 - Only the region between `# BEGIN O2N-CHEATS` and `# END O2N-CHEATS` is modified; all other bytes, UTF-8 BOM, and line endings are preserved.
 - Before saving, `o2n_cheats_conflict()` checks every `patch =` / `code =` word against existing `game.ini` patches (including `@option`-gated patches) and refuses to overwrite conflicting addresses.
 - Both base `game.ini` and all `updates/*/game.ini` files are updated via temporary files + `fsync` + atomic replace with `.o2n-cheats.bak` rollback recovery if interrupted.
-
----
-
-## 中文实现原理
-
-1. **绕开 Ounce2NX 外壳限制**：
-   传统大气层 `.txt` 金手指在 Ounce2NX 下会因为 Build ID 对应的是引导器、`main` 基址错位而失效。`O2N-Cheats` 将补丁逻辑直接注入游戏自身 `main` 的代码段（或 `cave`），利用游戏内部的 `ADRP+ADD` 相对寻址，天然独立于外壳地址布局。
-2. **四步实现游戏内实时开关**：
-   - **首次存盘**：把 `cheats.ini` 的共享钩子写入 `game.ini`（及 `updates/*/game.ini`）的 `# BEGIN O2N-CHEATS ... # END O2N-CHEATS` 隔离区块，写入前自动做地址冲突检测和原子备份回滚。
-   - **启动发布控制块**：游戏入口 `nnMain` 的初始化桩在 `main` 末尾零填充的 RW 页尾写出 24 字节头（专属 `magic` + `O2N1` + 槽位数）和 `uint32_t` 槽位数组，并用 `stlr` 原子发布。
-   - **事件触发零轮询**：钩子仅挂在低频业务逻辑（扣血、扣 SP、经验/金钱结算、消耗道具、遇敌等），触发时读取对应 4 字节槽位值决定放行或改写，平时零 CPU/GPU 额外开销。
-   - **侧边栏毫秒定位与改写**：`O2N-Cheats.ovl` 通过大气层 `dmnt:cht`（`65003 ForceOpenCheatProcess`）附加进程，第一阶段仅扫描各 `Perm_Rw` 区域末尾 4 KiB 即可毫秒级命中控制块；切换开关时只写入 4 字节槽位并回读确认，无需重启游戏即刻生效。
