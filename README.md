@@ -23,6 +23,16 @@ English | [简体中文](README.zh-CN.md)
 | **Small / Medium (`< ~100 MiB`)** | Ounce2NX standard `cave+...` (`b:cave+...` within `±128 MiB`) | **No** — works with any existing Ounce2NX NSP (`game.ini` + `cheats.ini` only) | *Donkey Kong Bananza*, *Fire Emblem: Fortune's Weave* |
 | **Very Large (`> 128 MiB`)** | Module's zero-filled RX page tail (`[text_size, align_up(text_size, 0x1000))`) | **Yes (launcher NSP only, ~2.8 MB)** — needs an Ounce2NX runtime build that allows zero-word `patch =` writes in the RX page tail (because `cave` after `sdk` exceeds AArch64's `±128 MiB` branch reach) | *Persona 3 Reload* (151 MiB `main`) |
 
+### Launcher NSP Upgrader (	ools/o2n_nsp_upgrade.py)
+
+For > 128 MiB games, use [tools/o2n_nsp_upgrade.py](tools/o2n_nsp_upgrade.py) (CLI or GUI) to rebuild a ~2.8 MiB launcher NSP with an updated o2n-game.nso while preserving the exact 	itle_id from game.ini (no game dump, shader rebuild, or save migration required):
+
+```sh
+python3 tools/o2n_nsp_upgrade.py --game-ini game.ini --nso o2n-game.nso --keys prod.keys --out Upgraded.nsp
+# Or launch the GUI:
+python3 tools/o2n_nsp_upgrade.py --gui
+```
+
 ## Included Game Examples
 
 - [Persona 3 Reload (v262144)](examples/persona-3-reload/cheats.ini) — 11 live cheats: God Mode, One-Hit Kill, Damage Multiplier (`2x`/`4x`/`8x`), Infinite SP, Infinite Theurgy, Battle EXP Multiplier (`2x`/`4x`/`8x`/`MAX`), Money Multiplier (`2x`/`4x`/`8x`/`MAX`), Money Protection, Unlimited Battle Items, 100% Shuffle Time, and No Random Encounters.

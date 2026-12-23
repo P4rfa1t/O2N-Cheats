@@ -23,6 +23,16 @@
 | **中小型游戏（`< ~100 MiB`）** | Ounce2NX 原生 `cave+...` 区域（`b:cave+...` 在 `±128 MiB` 跳转范围内） | **不需要** — 任意版本 Ounce2NX 均可直接使用（仅靠 `game.ini` + `cheats.ini`） | 《大金刚 Bananza》、《火焰纹章：万缕千丝》 |
 | **超大型游戏（`> 128 MiB`）** | `main` 模块末尾零填充 RX 页尾（`[text_size, align_up(text_size, 0x1000))`） | **需要（仅覆盖 ~2.8 MB 引导 NSP，不动游戏数据与存档）** — 因 `sdk` 后的 `cave` 超出 AArch64 `±128 MiB` 跳转上限，需运行时支持往 RX 页尾写入补丁 | 《女神异闻录 3 Reload》（`main` 151 MiB） |
 
+### 引导 NSP 一键升级包装工具（	ools/o2n_nsp_upgrade.py）
+
+针对 > 128 MiB 超大型游戏，可使用 [tools/o2n_nsp_upgrade.py](tools/o2n_nsp_upgrade.py)（支持命令行与图形界面），直接读取现有 game.ini 的 	itle_id，将引导 NSP 换芯为支持 RX 页尾补丁的新版 o2n-game.nso（仅 ~2.8 MB，无需原版游戏本体，也不影响存档与 SD 卡数据）：
+
+```sh
+python3 tools/o2n_nsp_upgrade.py --game-ini game.ini --nso o2n-game.nso --keys prod.keys --out Upgraded.nsp
+# 或直接打开图形界面：
+python3 tools/o2n_nsp_upgrade.py --gui
+```
+
 ## 内置示例配置
 
 - [Persona 3 Reload (v262144)](examples/persona-3-reload/cheats.ini)：11 项实时金手指（无敌、秒杀、伤害倍率、无限 SP/神通法、经验倍率含最大、金钱倍率含最大、扣钱保护、战斗消耗品不减、100% 抽卡、不遇敌）。
