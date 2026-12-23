@@ -3,7 +3,9 @@
 
 DEVKITPRO ?= /opt/devkitpro
 export DEVKITPRO
+ifneq ($(wildcard $(DEVKITPRO)/libnx/switch_rules),)
 include $(DEVKITPRO)/libnx/switch_rules
+endif
 
 OUTPUT ?= build/O2N-Cheats
 LIBTESLA ?= external/libtesla
