@@ -2,7 +2,7 @@
 
 ## Repository Layout
 
-`O2N-Cheats` is a standalone, multi-game cheat manager for **Ounce2NX** on Nintendo Switch. It builds two Switch binaries from one portable C11/C++20 codebase without modifying the Ounce2NX runtime:
+`O2N-Cheats` is a standalone, multi-game cheat manager for **Ounce2NX** on Nintendo Switch. It builds the Ultrahand / Tesla overlay (O2N-Cheats.ovl) from one portable C11/C++20 codebase without modifying the Ounce2NX runtime:
 
 | File / Directory | Purpose |
 | --- | --- |
@@ -26,7 +26,6 @@
 - **Switch binaries** (Docker `devkitpro/devkita64:latest` with `WerWolv/libtesla` in `external/libtesla`):
   ```sh
   git clone --depth 1 https://github.com/WerWolv/libtesla external/libtesla
-  make          # build/O2N-Cheats.nro
   make ovl      # build/O2N-Cheats.ovl
   ```
 - **Limits** (`catalog.h`):

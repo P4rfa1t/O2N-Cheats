@@ -31,11 +31,10 @@ jobs:
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git clone --depth 1 https://github.com/WerWolv/libtesla external/libtesla
-      - name: Build NRO and OVL
+      - name: Build OVL
         run: |
-          make
           make ovl
-          ls -lh build/O2N-Cheats.nro build/O2N-Cheats.ovl
+          ls -lh build/O2N-Cheats.ovl
       - name: Stage release bundle
         run: |
           mkdir -p dist/SD-Root/switch/.overlays
@@ -43,7 +42,6 @@ jobs:
           mkdir -p dist/SD-Root/switch/ounce2nx/games/donkey-kong-bananza
           mkdir -p dist/tools
           cp build/O2N-Cheats.ovl dist/SD-Root/switch/.overlays/
-          cp build/O2N-Cheats.nro dist/SD-Root/switch/
           cp examples/persona-3-reload/cheats.ini dist/SD-Root/switch/ounce2nx/games/persona-3-reload/cheats.ini
           cp examples/donkey-kong-bananza/cheats.ini dist/SD-Root/switch/ounce2nx/games/donkey-kong-bananza/cheats.ini
           cp tools/o2n_nsp_upgrade.py tools/game.npdm.json dist/tools/
@@ -52,8 +50,9 @@ jobs:
         with:
           name: O2N-Cheats
           path: |
-            build/O2N-Cheats.nro
             build/O2N-Cheats.ovl
+            tools/o2n_nsp_upgrade.py
+            tools/game.npdm.json
             dist/**
 
   release:
@@ -66,12 +65,13 @@ jobs:
         with:
           name: O2N-Cheats
           path: release-stage
-      - name: Package release ZIP
+      - name: Package release assets
         run: |
           TAG="${GITHUB_REF_NAME}"
           mkdir -p release-assets
           cp release-stage/build/O2N-Cheats.ovl release-assets/
-          cp release-stage/build/O2N-Cheats.nro release-assets/
+          cp release-stage/tools/o2n_nsp_upgrade.py release-assets/
+          cp release-stage/tools/game.npdm.json release-assets/
           (cd release-stage/dist && zip -r "../../release-assets/O2N-Cheats-${TAG}.zip" .)
           ls -lh release-assets/
       - name: Publish GitHub Release

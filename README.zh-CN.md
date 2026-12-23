@@ -2,7 +2,7 @@
 
 [English](README.md) | 简体中文
 
-**O2N-Cheats** 是面向 **Ounce2NX** 的通用多游戏金手指工具，无需修改 Ounce2NX 运行时本体，提供两种形态：
+**O2N-Cheats** 是面向 **Ounce2NX** 的通用多游戏金手指工具，无需修改 Ounce2NX 运行时本体，提供：
 
 - **`O2N-Cheats.ovl`**：Ultrahand / Tesla 侧边栏插件，支持**游戏内实时开关**（基于轻量 RW 控制块 + 大气层 `dmnt:cht`）与离线 `game.ini` 区块管理。
 - **`O2N-Cheats.nro`**：相册 Homebrew 独立版（离线 `game.ini` 区块管理）。
@@ -51,7 +51,6 @@ python3 tools/o2n_nsp_upgrade.py --gui
 
 ```sh
 git clone --depth 1 https://github.com/WerWolv/libtesla external/libtesla
-make          # 生成 build/O2N-Cheats.nro
 make ovl      # 生成 build/O2N-Cheats.ovl
 ```
 

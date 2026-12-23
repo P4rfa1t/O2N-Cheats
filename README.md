@@ -2,7 +2,7 @@
 
 English | [简体中文](README.zh-CN.md)
 
-**O2N-Cheats** is a standalone, multi-game cheat manager for **Ounce2NX** on Nintendo Switch. It works without modifying the Ounce2NX runtime and provides two interfaces from one codebase:
+**O2N-Cheats** is a standalone, multi-game cheat manager for **Ounce2NX** on Nintendo Switch. It works without modifying the Ounce2NX runtime and provides:
 
 - **`O2N-Cheats.ovl`** — Ultrahand / Tesla overlay supporting **in-game live toggling** (via a lightweight RW control block + Atmosphère `dmnt:cht`) as well as offline `game.ini` block management.
 - **`O2N-Cheats.nro`** — Standalone Homebrew Menu app for offline `game.ini` block management.
@@ -51,7 +51,6 @@ Requires **devkitA64 / libnx** (e.g. `devkitpro/devkita64:latest` Docker image) 
 
 ```sh
 git clone --depth 1 https://github.com/WerWolv/libtesla external/libtesla
-make          # builds build/O2N-Cheats.nro
 make ovl      # builds build/O2N-Cheats.ovl
 ```
 

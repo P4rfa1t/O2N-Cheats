@@ -10,7 +10,6 @@ endif
 OUTPUT ?= build/O2N-Cheats
 LIBTESLA ?= external/libtesla
 COMMON := $(addprefix .build/,storage.o cheats_ini.o catalog.o)
-NRO_OBJECTS := .build/main.o $(COMMON)
 OVL_OBJECTS := .build/overlay.o .build/live.o $(COMMON)
 ARCH := -march=armv8-a+crc+crypto -mtune=cortex-a57 -mtp=soft -fPIE
 COMMON_FLAGS := -O2 -Wall -Wextra $(ARCH) -ffunction-sections -fdata-sections
@@ -22,12 +21,8 @@ LDFLAGS := $(ARCH) -specs=$(LIBNX)/switch.specs -Wl,--gc-sections
 LDLIBS := -L$(LIBNX)/lib -lnx -lm
 
 .PHONY: all ovl clean test
-all: $(OUTPUT).nro
+all: $(OUTPUT).ovl
 ovl: $(OUTPUT).ovl
-
-$(OUTPUT).nro: .build/O2N-Cheats.elf .build/O2N-Cheats.nacp
-	mkdir -p $(dir $@)
-	elf2nro $< $@ --nacp=.build/O2N-Cheats.nacp
 
 $(OUTPUT).ovl: .build/O2N-Cheats-overlay.elf .build/O2N-Cheats.nacp
 	mkdir -p $(dir $@)
@@ -35,9 +30,6 @@ $(OUTPUT).ovl: .build/O2N-Cheats-overlay.elf .build/O2N-Cheats.nacp
 
 .build/O2N-Cheats.nacp: Makefile | .build
 	nacptool --create "O2N-Cheats" "Ounce2NX" "1.1.0" $@
-
-.build/O2N-Cheats.elf: $(NRO_OBJECTS)
-	$(CC) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 .build/O2N-Cheats-overlay.elf: $(OVL_OBJECTS)
 	$(CXX) $(LDFLAGS) -Wl,--wrap=setMakeLanguage $^ $(LDLIBS) -o $@
@@ -63,4 +55,4 @@ test: | .build
 clean:
 	rm -rf .build build
 
--include $(sort $(NRO_OBJECTS:.o=.d) $(OVL_OBJECTS:.o=.d))
+-include $(sort $(OVL_OBJECTS:.o=.d))
