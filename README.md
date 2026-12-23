@@ -24,7 +24,7 @@ English | [中文说明](#中文说明)
 - Standard Atmosphère `.txt` cheats cannot run directly under Ounce2NX because `dmnt:cht` sees Ounce2NX's launcher Build ID and `main` base instead of the guest game's `main`.
 - `O2N-Cheats` installs tiny native AArch64 event hooks at boot and publishes a 4-byte-aligned RW control block (`16B magic` + `"O2N1"` + `uint32_t slot_count` + `uint32_t slots[]`) in the module's zeroed BSS tail.
 - When you open the overlay, `O2N-Cheats.ovl` locates the control block in milliseconds via 4 KiB tail-page probing and writes only the 4-byte slot value on toggle — zero per-frame polling overhead.
-- See [AGENTS.md](AGENTS.md) for quick guides on adding new games (converting `game.ini` options, converting Atmosphère scripts, or building live control-block hooks).
+- See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full technical design (control block ABI, `dmnt:cht` IPC, tail-page probing, and conflict-safe storage) and [AGENTS.md](AGENTS.md) for quick guides on adding new games.
 
 ## Building from Source
 
@@ -76,4 +76,4 @@ make          # 生成 build/O2N-Cheats.nro
 make ovl      # 生成 build/O2N-Cheats.ovl
 ```
 
-更多新增游戏金手指的快捷方法（从 `game.ini` 转换、从大气层脚本转换、或从 `exefs/main` 逆向制作实时控制块），请参见 [AGENTS.md](AGENTS.md)。
+详细技术实现与控制块协议见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；新增游戏金手指的快捷制作流程见 [AGENTS.md](AGENTS.md)。
