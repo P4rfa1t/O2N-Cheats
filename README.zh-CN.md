@@ -14,6 +14,15 @@
 3. **首次启用实时金手指**：在主界面唤出 Ultrahand → `O2N-Cheats` → 选择游戏 → 进入「设置下次启动时的档位」→ **保存区块**（将共享钩子写入 `game.ini` 及 `updates/*/game.ini` 的 `# BEGIN O2N-CHEATS ... # END O2N-CHEATS` 区块）。
 4. **游戏内实时切换**：进游戏后随时唤出 `O2N-Cheats`，顶部变为**实时模式**后按 `A` 即可立即生效，无需重启游戏。
 
+## 兼容性：需要更换游戏 NSP 吗？
+
+**大多数中小型游戏完全不需要更换或重新打包 NSP**，兼容任何已有版本的 Ounce2NX（只需放 `cheats.ini` 和 `O2N-Cheats.ovl` 即可）：
+
+| 游戏 `main` 体积 | 钩子存放位置 | 是否需要更新引导 NSP？ | 代表游戏 |
+| --- | --- | --- | --- |
+| **中小型游戏（`< ~100 MiB`）** | Ounce2NX 原生 `cave+...` 区域（`b:cave+...` 在 `±128 MiB` 跳转范围内） | **不需要** — 任意版本 Ounce2NX 均可直接使用（仅靠 `game.ini` + `cheats.ini`） | 《大金刚 Bananza》、《火焰纹章：万缕千丝》 |
+| **超大型游戏（`> 128 MiB`）** | `main` 模块末尾零填充 RX 页尾（`[text_size, align_up(text_size, 0x1000))`） | **需要（仅覆盖 ~2.8 MB 引导 NSP，不动游戏数据与存档）** — 因 `sdk` 后的 `cave` 超出 AArch64 `±128 MiB` 跳转上限，需运行时支持往 RX 页尾写入补丁 | 《女神异闻录 3 Reload》（`main` 151 MiB） |
+
 ## 内置示例配置
 
 - [Persona 3 Reload (v262144)](examples/persona-3-reload/cheats.ini)：11 项实时金手指（无敌、秒杀、伤害倍率、无限 SP/神通法、经验倍率含最大、金钱倍率含最大、扣钱保护、战斗消耗品不减、100% 抽卡、不遇敌）。

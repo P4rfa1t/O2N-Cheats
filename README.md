@@ -14,6 +14,15 @@ English | [简体中文](README.zh-CN.md)
 3. **First-time setup (live mode)**: Open `O2N-Cheats` from Ultrahand on the HOME screen, select your game, open **Next-boot settings**, and save the block once. This writes the shared hooks into `# BEGIN O2N-CHEATS ... # END O2N-CHEATS` inside `game.ini` (and `updates/*/game.ini`).
 4. **In-game live toggling**: Launch the game and open Ultrahand → `O2N-Cheats`. Once the header shows live mode, press `A` on any cheat to toggle or cycle levels immediately without restarting.
 
+## Compatibility: Do You Need a Custom NSP?
+
+**Most games do NOT require replacing or rebuilding their NSP** — they work out of the box with any stock Ounce2NX build (just add `cheats.ini` and `O2N-Cheats.ovl`):
+
+| Game `main` Size | Hook Placement | Custom / Updated NSP Needed? | Examples |
+| --- | --- | --- | --- |
+| **Small / Medium (`< ~100 MiB`)** | Ounce2NX standard `cave+...` (`b:cave+...` within `±128 MiB`) | **No** — works with any existing Ounce2NX NSP (`game.ini` + `cheats.ini` only) | *Donkey Kong Bananza*, *Fire Emblem: Fortune's Weave* |
+| **Very Large (`> 128 MiB`)** | Module's zero-filled RX page tail (`[text_size, align_up(text_size, 0x1000))`) | **Yes (launcher NSP only, ~2.8 MB)** — needs an Ounce2NX runtime build that allows zero-word `patch =` writes in the RX page tail (because `cave` after `sdk` exceeds AArch64's `±128 MiB` branch reach) | *Persona 3 Reload* (151 MiB `main`) |
+
 ## Included Game Examples
 
 - [Persona 3 Reload (v262144)](examples/persona-3-reload/cheats.ini) — 11 live cheats: God Mode, One-Hit Kill, Damage Multiplier (`2x`/`4x`/`8x`), Infinite SP, Infinite Theurgy, Battle EXP Multiplier (`2x`/`4x`/`8x`/`MAX`), Money Multiplier (`2x`/`4x`/`8x`/`MAX`), Money Protection, Unlimited Battle Items, 100% Shuffle Time, and No Random Encounters.
