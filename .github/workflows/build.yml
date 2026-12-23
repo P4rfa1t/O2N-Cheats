@@ -49,6 +49,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: O2N-Cheats
+          include-hidden-files: true
           path: |
             build/O2N-Cheats.ovl
             tools/o2n_nsp_upgrade.py
