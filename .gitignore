@@ -1,0 +1,8 @@
+.build/
+build/
+external/
+*.o
+*.d
+*.elf
+*.nacp
+*.exe
