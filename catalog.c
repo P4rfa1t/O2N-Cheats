@@ -11,6 +11,26 @@
 enum { PROFILE_LIMIT = 128 * 1024, LINE_LIMIT = 1024 };
 static const char entry_marker[] = "# O2N-CHEATS entry ";
 static const char startup_marker[] = "# O2N-CHEATS startup\n";
+static O2nCheatsDetail last_detail;
+
+void o2n_cheats_clear_detail(void)
+{
+    memset(&last_detail, 0, sizeof(last_detail));
+}
+
+const O2nCheatsDetail *o2n_cheats_last_detail(void)
+{
+    return &last_detail;
+}
+
+static void set_detail(O2nCheatsDetailKind kind, const char *entry)
+{
+    o2n_cheats_clear_detail();
+    last_detail.kind = kind;
+    if (entry && *entry) {
+        snprintf(last_detail.entry, sizeof(last_detail.entry), "%s", entry);
+    }
+}
 
 static int identifier(const char *value)
 {
@@ -410,6 +430,7 @@ static int match_marked_block(const O2nCheatProfile *profile, const char *first,
 O2nCheatsResult o2n_cheats_load_block(const O2nCheatProfile *profile, const O2nCheatsIni *ini,
                                      O2nCheatSelection selection)
 {
+    o2n_cheats_clear_detail();
     if (!profile || !selection) {
         return O2N_CHEATS_INVALID;
     }
@@ -437,10 +458,12 @@ O2nCheatsResult o2n_cheats_load_block(const O2nCheatProfile *profile, const O2nC
         const char *body = match_body(startup_marker, first, last);
         const char *entries = match_body(profile->startup, body, last);
         if (body == first || entries == body || !match_marked_block(profile, entries, last, found)) {
+            set_detail(O2N_CHEATS_DETAIL_STALE_BLOCK, NULL);
             return O2N_CHEATS_CONFLICT;
         }
     } else if (is_entry_marker(first, last)) {
         if (!match_marked_block(profile, first, last, found)) {
+            set_detail(O2N_CHEATS_DETAIL_STALE_BLOCK, NULL);
             return O2N_CHEATS_CONFLICT;
         }
     } else {
@@ -449,6 +472,7 @@ O2nCheatsResult o2n_cheats_load_block(const O2nCheatProfile *profile, const O2nC
             first = match_levels(&profile->entries[i], first, last, &found[i]);
         }
         if (first != last) {
+            set_detail(O2N_CHEATS_DETAIL_STALE_BLOCK, NULL);
             return O2N_CHEATS_CONFLICT;
         }
     }
@@ -497,6 +521,7 @@ static O2nCheatsResult copy_patches(const O2nCheatsIni *ini, char *body, size_t 
 O2nCheatsResult o2n_cheats_set_block(const O2nCheatProfile *profile, const O2nCheatSelection selection,
                                     const O2nCheatsIni *ini, O2nCheatsIni *out)
 {
+    o2n_cheats_clear_detail();
     if (!profile || !out || ini == out) {
         return O2N_CHEATS_INVALID;
     }
@@ -533,6 +558,9 @@ O2nCheatsResult o2n_cheats_set_block(const O2nCheatProfile *profile, const O2nCh
         used = sizeof(startup_marker) - 1;
         memcpy(body, startup_marker, used + 1);
         result = copy_patches(ini, body, &used, profile->startup);
+        if (result == O2N_CHEATS_CONFLICT) {
+            set_detail(O2N_CHEATS_DETAIL_STARTUP_CONFLICT, NULL);
+        }
     }
     for (unsigned i = 0; i < profile->count && result == O2N_CHEATS_OK; ++i) {
         if (!selection[i]) {
@@ -548,6 +576,9 @@ O2nCheatsResult o2n_cheats_set_block(const O2nCheatProfile *profile, const O2nCh
         body[used++] = '\n';
         body[used] = '\0';
         result = copy_patches(ini, body, &used, profile->entries[i].levels[selection[i]].body);
+        if (result == O2N_CHEATS_CONFLICT) {
+            set_detail(O2N_CHEATS_DETAIL_ENTRY_CONFLICT, profile->entries[i].name);
+        }
     }
     if (result == O2N_CHEATS_OK) {
         result = o2n_cheats_edit(ini, body, out);

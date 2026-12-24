@@ -274,13 +274,22 @@ static void test_storage(void)
     O2nCheatCatalog catalog;
     assert(o2n_cheats_discover(root, &catalog) == O2N_CHEATS_OK && catalog.count == 2 && !catalog.skipped);
     assert(catalog.games[0].count == 1 && catalog.games[1].count == 2);
+    assert(!catalog.games[0].has_live && catalog.games[1].has_live);
     assert(!strcmp(catalog.games[0].name, "Alpha") && !strcmp(catalog.games[1].folder, "beta"));
+    snprintf(path, sizeof(path), "%s/games/empty/cheats.ini", root);
+    write_file(path, "game = Broken\n");
+    assert(o2n_cheats_discover(root, &catalog) == O2N_CHEATS_OK && catalog.count == 2 &&
+           catalog.skipped == 1 && catalog.skipped_listed == 1 &&
+           !strcmp(catalog.skipped_folders[0], "empty"));
+    assert(remove(path) == 0);
     O2nCheatProfile profile;
     assert(o2n_cheats_open(root, "../escape", &profile) == O2N_CHEATS_INVALID);
     assert(o2n_cheats_open(root, "beta", &profile) == O2N_CHEATS_OK);
     O2nCheatSelection selection = {1, 1}, loaded;
     int recovery, different;
     assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_CONFLICT);
+    assert(o2n_cheats_last_detail()->kind == O2N_CHEATS_DETAIL_ENTRY_CONFLICT &&
+           !strcmp(o2n_cheats_last_detail()->entry, "跳跃"));
     assert(!recovery);
     assert(o2n_cheats_load_sd(root, "beta", &profile, loaded, &different) == O2N_CHEATS_OK);
     assert(!loaded[0] && !loaded[1] && !different);
@@ -389,7 +398,7 @@ static void test_language(void)
     assert(!fclose(file));
     assert(o2n_lang_load(partial));
     assert(!strcmp(o2n_text(UI_Status), "状态"));
-    assert(!strcmp(o2n_text(UI_Save), "Save Block"));
+    assert(!strcmp(o2n_text(UI_Save), "Save Block (+)"));
     assert(!strcmp(o2n_text(UI_Games), "Select Game"));
     assert(!remove(partial));
     assert(!o2n_lang_load(".build/no-such-language.ini"));
@@ -399,11 +408,39 @@ static void test_language(void)
     assert(o2n_cheats_parse(&bad, &profile) == O2N_CHEATS_INVALID);
 }
 
+static void test_bananza_round_trip(void)
+{
+    O2nCheatsIni ini, out;
+    O2nCheatProfile profile;
+    assert(o2n_cheats_read("examples/donkey-kong-bananza/cheats.ini", &ini) == O2N_CHEATS_OK);
+    assert(o2n_cheats_parse(&ini, &profile) == O2N_CHEATS_OK);
+    free(ini.data);
+    assert(profile.count == 23);
+
+    /* Ensure Bananza cheats do not collide with the Ounce2NX profile cave (0x120..0xb10). */
+    O2nCheatsIni game_ini = INI("code = cave+0x700 0x5100056a 0x937d7d2c 0x71000d7f 0xfa50a988\n"
+                                "code = cave+0x720 0xf900768d 0x14000006 0x3400008b 0xf100419f\n"
+                                "code = cave+0xaf0 0xa94007e8 0x91428d08 0xf9456d08 0x910043e0\n");
+    O2nCheatSelection selection = {0}, loaded;
+    for (unsigned i = 0; i < profile.count; ++i) {
+        selection[i] = (unsigned char)(profile.entries[i].count - 1);
+    }
+    assert(o2n_cheats_set_block(&profile, selection, &game_ini, &out) == O2N_CHEATS_OK);
+    assert(o2n_cheats_load_block(&profile, &out, loaded) == O2N_CHEATS_OK);
+    assert(!memcmp(loaded, selection, sizeof(selection)));
+    O2nCheatsIni stale = INI("# BEGIN O2N-CHEATS\n# O2N-CHEATS entry unknown\n# END O2N-CHEATS\n");
+    assert(o2n_cheats_load_block(&profile, &stale, loaded) == O2N_CHEATS_CONFLICT);
+    assert(o2n_cheats_last_detail()->kind == O2N_CHEATS_DETAIL_STALE_BLOCK);
+    free(out.data);
+    o2n_cheats_free_profile(&profile);
+}
+
 int main(void)
 {
     test_language();
     test_profiles();
     test_round_trip();
+    test_bananza_round_trip();
     test_blocks_and_conflicts();
     test_controls();
     test_storage();

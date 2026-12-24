@@ -42,6 +42,18 @@ typedef struct {
 
 typedef unsigned char O2nCheatSelection[O2N_CHEATS_ENTRIES];
 
+typedef enum {
+    O2N_CHEATS_DETAIL_NONE = 0,
+    O2N_CHEATS_DETAIL_ENTRY_CONFLICT,
+    O2N_CHEATS_DETAIL_STARTUP_CONFLICT,
+    O2N_CHEATS_DETAIL_STALE_BLOCK
+} O2nCheatsDetailKind;
+
+typedef struct {
+    O2nCheatsDetailKind kind;
+    char entry[O2N_CHEATS_NAME];
+} O2nCheatsDetail;
+
 /* Parse into a fresh or released output. Other helpers take a parsed profile. */
 O2nCheatsResult o2n_cheats_parse(const O2nCheatsIni *ini, O2nCheatProfile *profile);
 void o2n_cheats_free_profile(O2nCheatProfile *profile);
@@ -50,6 +62,8 @@ O2nCheatsResult o2n_cheats_load_block(const O2nCheatProfile *profile, const O2nC
 /* A null selection removes the block, including any shared startup patches. */
 O2nCheatsResult o2n_cheats_set_block(const O2nCheatProfile *profile, const O2nCheatSelection selection,
                                     const O2nCheatsIni *ini, O2nCheatsIni *out);
+const O2nCheatsDetail *o2n_cheats_last_detail(void);
+void o2n_cheats_clear_detail(void);
 
 /* Returns the size of the entire block, or zero for an incompatible header. */
 size_t o2n_cheats_match_control(const O2nCheatProfile *profile, const void *data, size_t size);

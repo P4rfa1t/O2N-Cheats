@@ -5,16 +5,56 @@ English | [简体中文](README.zh-CN.md)
 **O2N-Cheats** is a standalone, multi-game cheat manager for **Ounce2NX** on Nintendo Switch. It works without modifying the Ounce2NX runtime and provides:
 
 - **`O2N-Cheats.ovl`** — Ultrahand / Tesla overlay supporting **in-game live toggling** (via a lightweight RW control block + Atmosphère `dmnt:cht`) as well as offline `game.ini` block management.
-- **`O2N-Cheats.nro`** — Standalone Homebrew Menu app for offline `game.ini` block management.
 
-## Installation & Quick Start
+## Installation
 
-1. Copy `O2N-Cheats.ovl` to `sdmc:/switch/.overlays/` (and optionally `O2N-Cheats.nro` to `sdmc:/switch/`).
-2. Place each game's `cheats.ini` at `sdmc:/switch/ounce2nx/games/<game-folder>/cheats.ini` (or `sdmc:/switch/ounce2nx/cheats/<game-folder>.ini`).
-3. **First-time setup (live mode)**: Open `O2N-Cheats` from Ultrahand on the HOME screen, select your game, open **Next-boot settings**, and save the block once. This writes the shared hooks into `# BEGIN O2N-CHEATS ... # END O2N-CHEATS` inside `game.ini` (and `updates/*/game.ini`).
-4. **In-game live toggling**: Launch the game and open Ultrahand → `O2N-Cheats`. Once Status shows **Connected · Live Ready**, press `A` on any cheat to toggle or cycle levels immediately without restarting.
+1. Download `O2N-Cheats-v*.zip` from [Releases](https://github.com/P4rfa1t/O2N-Cheats/releases) and extract `SD-Root/` onto the root of your Switch SD card, **or** copy files manually:
+   - `O2N-Cheats.ovl` → `sdmc:/switch/.overlays/O2N-Cheats.ovl`
+   - *(Optional Chinese UI)* `lang/O2N-Cheats/zh-Hans.ini` → `sdmc:/switch/.overlays/lang/O2N-Cheats/zh-Hans.ini`
+   - Each game's `cheats.ini` → `sdmc:/switch/ounce2nx/games/<game-folder>/cheats.ini` (fallback: `sdmc:/switch/ounce2nx/cheats/<game-folder>.ini`).
+2. Make sure `<game-folder>` matches your actual Ounce2NX game folder name on the SD card (the folder that contains `game.ini`, e.g. `persona-3-reload`, `fire-emblem-fortune-s-weave`, `bananza` or `donkey-kong-bananza`).
 
-## Overlay language
+## Step-by-Step Usage Guide
+
+Open Ultrahand / Tesla (`L + D-Pad Down + Right Stick` by default) and launch **`O2N-Cheats`**. On the **Select Game** screen:
+- Games showing **`<N> · Live`** support real-time in-game toggling (e.g. *Persona 3 Reload*, *Fire Emblem: Fortune's Weave*).
+- Games showing only **`<N>`** are **boot-time (offline) cheats** (e.g. *Donkey Kong Bananza*) and open directly into the cheat toggle list.
+
+### Mode A — Boot-Time (Offline) Cheats (e.g. *Donkey Kong Bananza*)
+
+Boot-time cheats patch the game when Ounce2NX launches it, so changes apply **after restarting the game**:
+
+1. Select the game in `O2N-Cheats` (it opens **Next-Boot Settings** directly).
+2. Press **`A`** on any cheat to toggle it On/Off or cycle through its levels. Status changes to **`Unsaved Changes`**.
+3. Save your selection in either of two ways:
+   - Press **`+`** anywhere on the screen, **or**
+   - Select **`Save Block (+)`** at the top of the list and press **`A`**.
+4. Confirm Status shows **`Saved · Restart Game`**.
+   - *(Safety guard)* If you press **`B`** with unsaved changes, the first press warns **`Unsaved · + Save / B Discard`**; press **`+`** to save or **`B`** again to discard.
+5. **Close and relaunch the game** for the saved cheats to take effect.
+6. To disable all cheats and clean up the cheat block from `game.ini`, scroll to the bottom and select **`Remove Block`**, then restart the game.
+
+### Mode B — In-Game Live Cheats (e.g. *Persona 3 Reload*, *Fire Emblem: Fortune's Weave*)
+
+1. **One-time initial setup (on the HOME screen before launching the game)**:
+   - Open `O2N-Cheats` → select your game → select **`Next-Boot Settings`** → press **`+`** (or select **`Save Block (+)`**).
+   - This writes the shared startup hooks into `# BEGIN O2N-CHEATS ... # END O2N-CHEATS` inside `game.ini` (and all `updates/*/game.ini`).
+2. **Launch the game**, then open `O2N-Cheats` → select your game.
+3. Wait a moment for Status to show **`Connected · Live Ready`** (if the game loads its control block later, select **`Rescan Control Block`**).
+4. Press **`A`** on any cheat under **O2N-Cheats Live Toggles** to toggle or cycle levels **immediately in-game** without restarting.
+5. *(Optional)* To keep your current live settings across future restarts, select **`Save Live as Boot Default`** while connected.
+
+### Troubleshooting Status Messages
+
+| Status Message | Cause & Solution |
+| --- | --- |
+| **`Conflict: <Cheat Name>`** | That cheat's `patch` or `code` (`cave+...`) address collides with an existing entry in `game.ini`. Update to the latest `cheats.ini`, or remove duplicate community cheat lines from `game.ini` / `updates/*/game.ini`. |
+| **`Stale Block · Remove First`** | `game.ini` still contains an `# BEGIN O2N-CHEATS` block from an older `cheats.ini`. Select **`Remove Block`** first, then re-save your cheats. |
+| **`Invalid Config or Build`** | The installed game update's `exefs/main` Build ID does not match the `build_id` in `cheats.ini`, or `cheats.ini` has invalid syntax. |
+| **`Live Unavailable`** | The game is not running, the initial startup block has not been saved yet, or `dmnt:cht` cannot attach. Save the block once in **Next-Boot Settings** and restart the game. |
+| **Skipped folders listed on Select Game** | Those folders contain an invalid `cheats.ini` and were skipped; replace them with a valid UTF-8 `cheats.ini`. |
+
+## Overlay Language
 
 English is built in. For either Chinese system setting, copy `lang/O2N-Cheats/zh-Hans.ini` to `/switch/.overlays/lang/O2N-Cheats/zh-Hans.ini` on the SD card. Both use Simplified Chinese. Missing files or individual UI keys fall back to English. Run `make stage-overlay` to stage the overlay and translation under `dist/SD-Root/`.
 
@@ -36,9 +76,9 @@ levels.zh-Hans = 关闭 / 开启
 | **Small / Medium (`< ~100 MiB`)** | Ounce2NX standard `cave+...` (`b:cave+...` within `±128 MiB`) | **No** — works with any existing Ounce2NX NSP (`game.ini` + `cheats.ini` only) | *Donkey Kong Bananza*, *Fire Emblem: Fortune's Weave* |
 | **Very Large (`> 128 MiB`)** | Module's zero-filled RX page tail (`[text_size, align_up(text_size, 0x1000))`) | **Yes (launcher NSP only, ~2.8 MB)** — needs an Ounce2NX runtime build that allows zero-word `patch =` writes in the RX page tail (because `cave` after `sdk` exceeds AArch64's `±128 MiB` branch reach) | *Persona 3 Reload* (151 MiB `main`) |
 
-### Launcher NSP Upgrader (	ools/o2n_nsp_upgrade.py)
+### Launcher NSP Upgrader (`tools/o2n_nsp_upgrade.py`)
 
-For > 128 MiB games, use [tools/o2n_nsp_upgrade.py](tools/o2n_nsp_upgrade.py) (CLI or GUI) to rebuild a ~2.8 MiB launcher NSP with an updated o2n-game.nso while preserving the exact 	itle_id from game.ini (no game dump, shader rebuild, or save migration required):
+For > 128 MiB games, use [tools/o2n_nsp_upgrade.py](tools/o2n_nsp_upgrade.py) (CLI or GUI) to rebuild a ~2.8 MiB launcher NSP with an updated `o2n-game.nso` while preserving the exact `title_id` from `game.ini` (no game dump, shader rebuild, or save migration required):
 
 ```sh
 python3 tools/o2n_nsp_upgrade.py --game-ini game.ini --nso o2n-game.nso --keys prod.keys --out Upgraded.nsp
@@ -49,6 +89,7 @@ python3 tools/o2n_nsp_upgrade.py --gui
 ## Included Game Examples
 
 - [Persona 3 Reload (v262144)](examples/persona-3-reload/cheats.ini) — 11 live cheats: God Mode, One-Hit Kill, Damage Multiplier (`2x`/`4x`/`8x`), Infinite SP, Infinite Theurgy, Battle EXP Multiplier (`2x`/`4x`/`8x`/`MAX`), Money Multiplier (`2x`/`4x`/`8x`/`MAX`), Money Protection, Unlimited Battle Items, 100% Shuffle Time, and No Random Encounters.
+- [Fire Emblem: Fortune's Weave (v131072)](examples/fire-emblem-fortune-s-weave/cheats.ini) — 4 live cheats: 9,999,999 Gold, Infinite Weapon Durability, Infinite Movement, and Battle EXP Multiplier.
 - [Donkey Kong Bananza (3.2.0)](examples/donkey-kong-bananza/cheats.ini) — 23 multi-level entries covering 27 offline cheats.
 
 ## How Live Mode Works

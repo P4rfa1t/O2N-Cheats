@@ -33,6 +33,7 @@
   - `O2N_CHEATS_LEVELS = 8` max levels per entry (`levels = 关闭 / 档位1 / ...`, separated by `/`).
   - Section headers must be `[identifier]` using only `[A-Za-z0-9_-]` (no dots `.`).
   - `O2N_CHEATS_SLOTS = 64` max live `uint32_t` slots in the control block.
+  - **Cave partition**: Reserve `cave+0x0000..0x1fff` for official Ounce2NX `games/*/patches/*.ini`. Place all O2N-Cheats `code = cave+...` stubs in `cave+0x2000..0x3fff` (`O2N_PATCH_CAVE_MAX = 0x4000`), verified by `tools/check_examples.py`.
 
 ## Quick Guide: Adding Cheats for a New Game
 

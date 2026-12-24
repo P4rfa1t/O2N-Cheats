@@ -5,14 +5,54 @@
 **O2N-Cheats** 是面向 **Ounce2NX** 的通用多游戏金手指工具，无需修改 Ounce2NX 运行时本体，提供：
 
 - **`O2N-Cheats.ovl`**：Ultrahand / Tesla 侧边栏插件，支持**游戏内实时开关**（基于轻量 RW 控制块 + 大气层 `dmnt:cht`）与离线 `game.ini` 区块管理。
-- **`O2N-Cheats.nro`**：相册 Homebrew 独立版（离线 `game.ini` 区块管理）。
 
-## 安装与使用
+## 安装方法
 
-1. 将 `O2N-Cheats.ovl` 放到 SD 卡 `/switch/.overlays/`（`O2N-Cheats.nro` 可选放到 `/switch/`）。
-2. 将对应游戏的 `cheats.ini` 放到 `/switch/ounce2nx/games/<游戏目录>/cheats.ini`（或 `/switch/ounce2nx/cheats/<游戏目录>.ini`）。
-3. **首次启用实时金手指**：在主界面唤出 Ultrahand → `O2N-Cheats` → 选择游戏 → 进入「下次启动设置」→ **保存区块**（将共享钩子写入 `game.ini` 及 `updates/*/game.ini` 的 `# BEGIN O2N-CHEATS ... # END O2N-CHEATS` 区块）。
-4. **游戏内实时切换**：进游戏后随时唤出 `O2N-Cheats`，状态变为**已连接 · 控制块已找到**后按 `A` 即可立即生效，无需重启游戏。
+1. 从 [Releases](https://github.com/P4rfa1t/O2N-Cheats/releases) 下载 `O2N-Cheats-v*.zip`，将压缩包内 `SD-Root/` 合并复制到 Switch SD 卡根目录；或手动放置：
+   - `O2N-Cheats.ovl` → `sdmc:/switch/.overlays/O2N-Cheats.ovl`
+   - *（可选中文界面）* `lang/O2N-Cheats/zh-Hans.ini` → `sdmc:/switch/.overlays/lang/O2N-Cheats/zh-Hans.ini`
+   - 各游戏 `cheats.ini` → `sdmc:/switch/ounce2nx/games/<游戏目录>/cheats.ini`（备选路径：`sdmc:/switch/ounce2nx/cheats/<游戏目录>.ini`）。
+2. 请确保 `<游戏目录>` 与 SD 卡上 Ounce2NX 实际的游戏目录名一致（即包含 `game.ini` 的目录，例如 `persona-3-reload`、`fire-emblem-fortune-s-weave`、`bananza` 或 `donkey-kong-bananza`）。
+
+## 使用教程
+
+唤出 Ultrahand / Tesla（默认快捷键 `L + 十字键下 + 右摇杆按下`），打开 **`O2N-Cheats`**。在 **选择游戏** 列表页中：
+- 右侧显示 **`<数量> · 实时`** 的游戏支持游戏内实时切换（如《女神异闻录 3 Reload》、《火焰纹章：万缕千丝》）。
+- 右侧仅显示 **`<数量>`** 的游戏属于**启动时生效的离线金手指**（如《大金刚 Bananza》），点进去会直接打开开关列表。
+
+### 模式 A：离线 / 启动时生效金手指（如《大金刚 Bananza》）
+
+离线金手指在 Ounce2NX 启动游戏时注入补丁，因此修改后需**重启游戏**生效：
+
+1. 在 `O2N-Cheats` 中选择游戏（自动直达 **下次启动设置** 页面）。
+2. 按 **`A`** 切换任意金手指的开关或档位，状态栏会变为 **`尚未保存`**。
+3. 通过以下任意方式写入配置：
+   - 直接按 **`+`** 键一键保存，**或**
+   - 选中列表顶部的 **`保存区块 (+)`** 并按 **`A`**。
+4. 确认状态栏显示 **`已保存 · 请重启游戏`**。
+   - *（防误丢提示）* 若有未保存改动直接按 **`B`**，第一次会提示 **`未保存 · +保存 / B放弃`**，按 **`+`** 立即保存，再按一次 **`B`** 则放弃修改。
+5. **彻底关闭并重新启动游戏**，金手指即生效。
+6. 如需关闭并清理 `game.ini` 中的金手指区块，翻至底部选择 **`移除区块`** 后重启游戏即可。
+
+### 模式 B：游戏内实时金手指（如《女神异闻录 3 Reload》、《火焰纹章：万缕千丝》）
+
+1. **首次初始化（进游戏前在主界面操作一次即可）**：
+   - 唤出 `O2N-Cheats` → 选择游戏 → 进入 **`下次启动设置`** → 按 **`+`**（或点击 **`保存区块 (+)`**）。
+   - 插件会将共用启动钩子写入 `game.ini`（以及全部 `updates/*/game.ini`）中的 `# BEGIN O2N-CHEATS ... # END O2N-CHEATS` 区块。
+2. **启动游戏**，进游戏后随时唤出 `O2N-Cheats` → 选择该游戏。
+3. 等待状态栏显示 **`已连接 · 控制块已找到`**（若游戏稍晚才初始化控制块，可点 **`重新扫描控制块`**）。
+4. 在 **O2N-Cheats 实时开关** 下方按 **`A`** 即可**立即生效**，无需重启游戏。
+5. *（可选）* 调好实时组合后，点 **`保存当前实时档位为启动默认`** 即可一键写回 `game.ini`，下次启动自动保持当前状态。
+
+### 常见状态提示排查
+
+| 状态栏提示 | 原因与解决方法 |
+| --- | --- |
+| **`冲突: <条目名>`** | 该条目的 `patch` 或 `code`（`cave+...`）地址与 `game.ini` 已有补丁冲突。请更新到最新版 `cheats.ini`，或清理 `game.ini` / `updates/*/game.ini` 中残留的重复社区金手指补丁。 |
+| **`旧区块不匹配 · 请先移除`** | `game.ini` 中残留了旧版 `cheats.ini` 写入的 `# BEGIN O2N-CHEATS` 区块。先点一次 **`移除区块`**，再重新勾选并保存即可。 |
+| **`配置或版本不匹配`** | SD 卡上游戏更新版本的 `exefs/main` Build ID 与 `cheats.ini` 中的 `build_id` 不一致，或 `cheats.ini` 存在语法错误。 |
+| **`实时模式不可用`** | 游戏未运行、尚未在「下次启动设置」保存过初始区块，或 `dmnt:cht` 未挂载。先保存一次区块并重启游戏即可。 |
+| **主列表下方列出跳过目录** | 对应目录内的 `cheats.ini` 校验失败，请替换为有效的 UTF-8 配置文件。 |
 
 ## 插件语言
 
@@ -36,9 +76,9 @@ levels.zh-Hans = 关闭 / 开启
 | **中小型游戏（`< ~100 MiB`）** | Ounce2NX 原生 `cave+...` 区域（`b:cave+...` 在 `±128 MiB` 跳转范围内） | **不需要** — 任意版本 Ounce2NX 均可直接使用（仅靠 `game.ini` + `cheats.ini`） | 《大金刚 Bananza》、《火焰纹章：万缕千丝》 |
 | **超大型游戏（`> 128 MiB`）** | `main` 模块末尾零填充 RX 页尾（`[text_size, align_up(text_size, 0x1000))`） | **需要（仅覆盖 ~2.8 MB 引导 NSP，不动游戏数据与存档）** — 因 `sdk` 后的 `cave` 超出 AArch64 `±128 MiB` 跳转上限，需运行时支持往 RX 页尾写入补丁 | 《女神异闻录 3 Reload》（`main` 151 MiB） |
 
-### 引导 NSP 一键升级包装工具（	ools/o2n_nsp_upgrade.py）
+### 引导 NSP 一键升级包装工具（`tools/o2n_nsp_upgrade.py`）
 
-针对 > 128 MiB 超大型游戏，可使用 [tools/o2n_nsp_upgrade.py](tools/o2n_nsp_upgrade.py)（支持命令行与图形界面），直接读取现有 game.ini 的 	itle_id，将引导 NSP 换芯为支持 RX 页尾补丁的新版 o2n-game.nso（仅 ~2.8 MB，无需原版游戏本体，也不影响存档与 SD 卡数据）：
+针对 > 128 MiB 超大型游戏，可使用 [tools/o2n_nsp_upgrade.py](tools/o2n_nsp_upgrade.py)（支持命令行与图形界面），直接读取现有 `game.ini` 的 `title_id`，将引导 NSP 换芯为支持 RX 页尾补丁的新版 `o2n-game.nso`（仅 ~2.8 MB，无需原版游戏本体，也不影响存档与 SD 卡数据）：
 
 ```sh
 python3 tools/o2n_nsp_upgrade.py --game-ini game.ini --nso o2n-game.nso --keys prod.keys --out Upgraded.nsp
@@ -49,6 +89,7 @@ python3 tools/o2n_nsp_upgrade.py --gui
 ## 内置示例配置
 
 - [Persona 3 Reload (v262144)](examples/persona-3-reload/cheats.ini)：11 项实时金手指（无敌、秒杀、伤害倍率、无限 SP/神通法、经验倍率含最大、金钱倍率含最大、扣钱保护、战斗消耗品不减、100% 抽卡、不遇敌）。
+- [Fire Emblem: Fortune's Weave (v131072)](examples/fire-emblem-fortune-s-weave/cheats.ini)：4 项实时金手指（9,999,999 金币、武器耐久不减、无限行动、战斗经验倍率）。
 - [Donkey Kong Bananza (3.2.0)](examples/donkey-kong-bananza/cheats.ini)：23 组 / 27 项离线金手指。
 
 ## 实时模式原理

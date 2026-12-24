@@ -7,17 +7,20 @@ extern "C" {
 #endif
 
 #define O2N_CHEATS_SD "sdmc:/switch/ounce2nx"
-enum { O2N_CHEATS_GAMES = 128, O2N_CHEATS_FOLDER = 96 };
+enum { O2N_CHEATS_GAMES = 128, O2N_CHEATS_FOLDER = 96, O2N_CHEATS_SKIPPED_MAX = 8 };
 
 typedef struct {
     char folder[O2N_CHEATS_FOLDER];
     char name[O2N_CHEATS_NAME];
     unsigned count;
+    int has_live;
 } O2nCheatGame;
 
 typedef struct {
     O2nCheatGame games[O2N_CHEATS_GAMES];
     unsigned count, skipped;
+    char skipped_folders[O2N_CHEATS_SKIPPED_MAX][O2N_CHEATS_FOLDER];
+    unsigned skipped_listed;
 } O2nCheatCatalog;
 
 O2nCheatsResult o2n_cheats_discover(const char *root, O2nCheatCatalog *catalog);

@@ -36,6 +36,36 @@ public:
     Element *requestFocus(Element *, tsl::FocusDirection) override { return nullptr; }
 };
 
+class InfoRow final : public ListItem {
+public:
+    InfoRow(const std::string &label, const char *value) : ListItem(label, value) {}
+
+    Element *requestFocus(Element *, tsl::FocusDirection) override { return nullptr; }
+};
+
+std::string statusText(O2nCheatsResult result, int recovery, bool removed)
+{
+    if (recovery) {
+        return o2n_text(UI_Recovery);
+    }
+    if (removed && result == O2N_CHEATS_OK) {
+        return o2n_text(UI_Removed);
+    }
+    if (result == O2N_CHEATS_CONFLICT) {
+        const O2nCheatsDetail *detail = o2n_cheats_last_detail();
+        if (detail->kind == O2N_CHEATS_DETAIL_ENTRY_CONFLICT && detail->entry[0]) {
+            return std::string(o2n_text(UI_ConflictItem)) + ": " + detail->entry;
+        }
+        if (detail->kind == O2N_CHEATS_DETAIL_STARTUP_CONFLICT) {
+            return o2n_text(UI_ConflictStartup);
+        }
+        if (detail->kind == O2N_CHEATS_DETAIL_STALE_BLOCK) {
+            return o2n_text(UI_ConflictStale);
+        }
+    }
+    return o2n_cheats_error_text(result);
+}
+
 // Commit the visual state only after the page accepts the change.
 class Toggle final : public tsl::elm::ToggleListItem {
 public:
@@ -104,20 +134,23 @@ public:
     Element *createUI() override
     {
         auto *list = new List();
-        const char *text = o2n_cheats_error_text(opened);
+        std::string text = statusText(opened, 0, false);
         if (opened == O2N_CHEATS_OK) {
             int different = 0;
             O2nCheatsResult loaded = o2n_cheats_load_sd(O2N_CHEATS_SD, folder.c_str(), &profile,
                                                        selection, &different);
             if (loaded != O2N_CHEATS_OK) {
-                text = o2n_cheats_error_text(loaded);
+                text = statusText(loaded, 0, false);
             } else {
                 text = different ? o2n_text(UI_Different) : o2n_text(UI_Idle);
             }
         }
-        status = new StatusRow(text);
+        status = new StatusRow(text.c_str());
         list->addItem(status);
         if (opened == O2N_CHEATS_OK) {
+            auto *save = new ListItem(o2n_text(UI_Save));
+            save->setClickListener([this](u64 keys) { return apply(keys, false); });
+            list->addItem(save);
             for (unsigned i = 0; i < profile.count; ++i) {
                 auto &entry = profile.entries[i];
                 bool hasPatch = std::any_of(entry.levels + 1, entry.levels + entry.count,
@@ -138,19 +171,33 @@ public:
                     } while (next && !entry.levels[next].body);
                     selection[i] = static_cast<unsigned char>(next);
                     rows[i].show(entry, next);
+                    dirty = true;
+                    warnExit = false;
                     status->setValue(o2n_text(UI_Dirty));
                     return true;
                 });
                 list->addItem(item);
             }
-            auto *save = new ListItem(o2n_text(UI_Save));
-            save->setClickListener([this](u64 keys) { return apply(keys, false); });
-            list->addItem(save);
             auto *remove = new ListItem(o2n_text(UI_Remove));
             remove->setClickListener([this](u64 keys) { return apply(keys, true); });
             list->addItem(remove);
         }
         return frame(o2n_text(UI_Boot), list);
+    }
+
+    bool handleInput(u64 keysDown, u64 keysHeld, const HidTouchState &,
+                     HidAnalogStickState, HidAnalogStickState) override
+    {
+        (void)keysHeld;
+        if (opened == O2N_CHEATS_OK && (keysDown & HidNpadButton_Plus)) {
+            return apply(HidNpadButton_A, false);
+        }
+        if ((keysDown & HidNpadButton_B) && dirty && !warnExit) {
+            warnExit = true;
+            status->setValue(o2n_text(UI_UnsavedBack));
+            return true;
+        }
+        return false;
     }
 
 private:
@@ -162,6 +209,10 @@ private:
         int recovery = 0;
         O2nCheatsResult result = o2n_cheats_save_sd(O2N_CHEATS_SD, folder.c_str(), &profile,
                                                    remove ? nullptr : selection, &recovery);
+        if (result == O2N_CHEATS_OK) {
+            dirty = false;
+            warnExit = false;
+        }
         if (remove && result == O2N_CHEATS_OK) {
             std::memset(selection, 0, sizeof(selection));
             for (unsigned i = 0; i < profile.count; ++i) {
@@ -170,15 +221,15 @@ private:
                 }
             }
         }
-        status->setValue(recovery ? o2n_text(UI_Recovery) :
-                         remove && result == O2N_CHEATS_OK ? o2n_text(UI_Removed) :
-                         o2n_cheats_error_text(result));
+        status->setValue(statusText(result, recovery, remove));
         return true;
     }
 
     O2nCheatSelection selection{};
     CheatRow rows[O2N_CHEATS_ENTRIES]{};
     ListItem *status = nullptr;
+    bool dirty = false;
+    bool warnExit = false;
 };
 
 class LivePage final : public GamePage {
@@ -216,6 +267,9 @@ public:
                                [](const auto &entry) { return entry.slot >= 0; });
         if (hasSlots) {
             status->setValue(o2n_text(UI_Scanning));
+            auto *saveLive = new ListItem(o2n_text(UI_SaveLive));
+            saveLive->setClickListener([this](u64 keys) { return saveLiveToBoot(keys); });
+            list->addItem(saveLive);
             auto *rescan = new ListItem(o2n_text(UI_Rescan));
             rescan->setClickListener([this](u64 keys) {
                 if (!(keys & HidNpadButton_A)) {
@@ -303,6 +357,35 @@ private:
         return true;
     }
 
+    bool saveLiveToBoot(u64 keys)
+    {
+        if (!(keys & HidNpadButton_A) || state != O2N_LIVE_READY) {
+            return false;
+        }
+        O2nCheatSelection selection{};
+        int different = 0;
+        if (o2n_cheats_load_sd(O2N_CHEATS_SD, folder.c_str(), &profile,
+                               selection, &different) != O2N_CHEATS_OK) {
+            std::memset(selection, 0, sizeof(selection));
+        }
+        for (unsigned i = 0; i < profile.count; ++i) {
+            const auto &entry = profile.entries[i];
+            if (entry.slot < 0) {
+                continue;
+            }
+            unsigned level = currentLevel(i);
+            if (level < entry.count && (level == 0 || entry.levels[level].body != nullptr)) {
+                selection[i] = static_cast<unsigned char>(level);
+            }
+        }
+        int recovery = 0;
+        O2nCheatsResult result = o2n_cheats_save_sd(O2N_CHEATS_SD, folder.c_str(), &profile,
+                                                   selection, &recovery);
+        status->setValue(statusText(result, recovery, false));
+        nextPoll = std::chrono::steady_clock::now() + std::chrono::milliseconds(2000);
+        return true;
+    }
+
     O2nCheatLive live{};
     O2nCheatLiveState state = O2N_LIVE_UNAVAILABLE;
     CheatRow rows[O2N_CHEATS_ENTRIES]{};
@@ -327,16 +410,28 @@ public:
         }
         if (catalog->skipped) {
             list->addItem(new CategoryHeader(o2n_text(UI_Skipped), false));
+            for (unsigned i = 0; i < catalog->skipped_listed; ++i) {
+                list->addItem(new InfoRow(catalog->skipped_folders[i], o2n_text(UI_Invalid)));
+            }
         }
         for (unsigned i = 0; i < catalog->count; ++i) {
             const auto &game = catalog->games[i];
-            auto *item = new ListItem(game.name, std::to_string(game.count) + " " +
-                                      o2n_text(game.count == 1 ? UI_Cheat : UI_Cheats));
-            item->setClickListener([folder = std::string(game.folder)](u64 keys) {
+            std::string badge = std::to_string(game.count);
+            if (game.has_live) {
+                badge += " · ";
+                badge += o2n_text(UI_LiveTag);
+            }
+            auto *item = new ListItem(game.name, badge);
+            item->setClickListener([folder = std::string(game.folder),
+                                    hasLive = game.has_live != 0](u64 keys) {
                 if (!(keys & HidNpadButton_A)) {
                     return false;
                 }
-                tsl::changeTo<LivePage>(folder);
+                if (hasLive) {
+                    tsl::changeTo<LivePage>(folder);
+                } else {
+                    tsl::changeTo<DiskPage>(folder);
+                }
                 return true;
             });
             list->addItem(item);

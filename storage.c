@@ -162,12 +162,22 @@ O2nCheatsResult o2n_cheats_discover(const char *root, O2nCheatCatalog *catalog)
             continue;
         }
         if (loaded != O2N_CHEATS_OK || catalog->count == O2N_CHEATS_GAMES) {
+            if (catalog->skipped_listed < O2N_CHEATS_SKIPPED_MAX) {
+                strcpy(catalog->skipped_folders[catalog->skipped_listed++], item->d_name);
+            }
             ++catalog->skipped;
         } else {
             O2nCheatGame *row = &catalog->games[catalog->count++];
             strcpy(row->folder, item->d_name);
             strcpy(row->name, profile->name);
             row->count = profile->count;
+            row->has_live = 0;
+            for (unsigned i = 0; i < profile->count; ++i) {
+                if (profile->entries[i].slot >= 0) {
+                    row->has_live = 1;
+                    break;
+                }
+            }
         }
         o2n_cheats_free_profile(profile);
     }
@@ -416,6 +426,7 @@ O2nCheatsResult o2n_cheats_save_sd(const char *root, const char *folder, const O
                                   const O2nCheatSelection selection, int *recovery_needed)
 {
     char game[PATH_CAPACITY], active[PATH_CAPACITY];
+    o2n_cheats_clear_detail();
     if (!profile || !recovery_needed || !game_path(game, root, folder)) {
         return O2N_CHEATS_INVALID;
     }
@@ -457,6 +468,7 @@ O2nCheatsResult o2n_cheats_save_sd(const char *root, const char *folder, const O
     for (unsigned i = 0; i < count && result == O2N_CHEATS_OK; ++i) {
         Config *file = &files[i];
         if (!same_contents(file->path, &file->old)) {
+            o2n_cheats_clear_detail();
             result = O2N_CHEATS_CONFLICT;
         } else if (*file->temporary) {
             result = publish(file, recovery_needed);

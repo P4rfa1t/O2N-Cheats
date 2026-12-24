@@ -21,6 +21,7 @@ jobs:
       - name: Syntax check Python tools
         run: |
           python3 -I -B -c "import ast; ast.parse(open('tools/o2n_nsp_upgrade.py', encoding='utf-8').read())"
+          python3 -I -B -c "import ast; ast.parse(open('tools/check_examples.py', encoding='utf-8').read())"
 
   switch-build:
     runs-on: ubuntu-latest

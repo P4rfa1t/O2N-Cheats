@@ -35,7 +35,7 @@ $(OUTPUT).ovl: .build/O2N-Cheats-overlay.elf .build/O2N-Cheats.nacp
 	elf2nro $< $@ --nacp=.build/O2N-Cheats.nacp
 
 .build/O2N-Cheats.nacp: Makefile | .build
-	nacptool --create "O2N-Cheats" "Ounce2NX" "1.1.0" $@
+	nacptool --create "O2N-Cheats" "Ounce2NX" "1.2.0" $@
 
 .build/O2N-Cheats-overlay.elf: $(OVL_OBJECTS)
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o $@
@@ -59,6 +59,7 @@ $(OUTPUT).ovl: .build/O2N-Cheats-overlay.elf .build/O2N-Cheats.nacp
 test: | .build
 	gcc -std=c11 -Wall -Wextra -Werror test_cheats_ini.c cheats_ini.c catalog.c storage.c lang.c -o .build/test_cheats_ini
 	./.build/test_cheats_ini
+	python3 -I -B tools/check_examples.py
 
 clean:
 	rm -rf .build build
