@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "storage.h"
+#include "lang.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -272,6 +273,7 @@ static void test_storage(void)
     }
     O2nCheatCatalog catalog;
     assert(o2n_cheats_discover(root, &catalog) == O2N_CHEATS_OK && catalog.count == 2 && !catalog.skipped);
+    assert(catalog.games[0].count == 1 && catalog.games[1].count == 2);
     assert(!strcmp(catalog.games[0].name, "Alpha") && !strcmp(catalog.games[1].folder, "beta"));
     O2nCheatProfile profile;
     assert(o2n_cheats_open(root, "../escape", &profile) == O2N_CHEATS_INVALID);
@@ -346,8 +348,60 @@ static void test_storage(void)
     o2n_cheats_free_profile(&profile);
 }
 
+static void test_language(void)
+{
+    const char *paths[] = {persona_path, "examples/fire-emblem-fortune-s-weave/cheats.ini",
+                           "examples/donkey-kong-bananza/cheats.ini"};
+    const char *english[] = {"Party God Mode", "9,999,999 Gold", "Infinite Health"};
+    const char *chinese[] = {"我方无敌", "金币 9,999,999", "锁血"};
+    const unsigned counts[] = {11, 4, 23};
+    O2nCheatProfile profile;
+    assert(!strcmp(o2n_text(UI_Status), "Status"));
+    for (int zh = 0; zh <= 1; ++zh) {
+        if (zh) {
+            assert(o2n_lang_load("lang/O2N-Cheats/zh-Hans.ini"));
+#define O2N_STRING(key, english_text) assert(strcmp(o2n_text(UI_##key), english_text));
+#include "strings.def"
+#undef O2N_STRING
+            assert(!strcmp(o2n_cheats_error_text(O2N_CHEATS_IO), "SD 卡读写失败"));
+        }
+        for (unsigned i = 0; i < 3; ++i) {
+            O2nCheatsIni ini;
+            assert(o2n_cheats_read(paths[i], &ini) == O2N_CHEATS_OK);
+            assert(o2n_cheats_parse(&ini, &profile) == O2N_CHEATS_OK);
+            assert(profile.count == counts[i]);
+            assert(!strcmp(profile.entries[0].name, zh ? chinese[i] : english[i]));
+            if (!i) {
+                assert(!strcmp(profile.entries[2].levels[1].label, zh ? "2倍" : "2x"));
+            }
+            o2n_cheats_free_profile(&profile);
+            free(ini.data);
+        }
+        O2nCheatsIni legacy = INI(other_game);
+        assert(o2n_cheats_parse(&legacy, &profile) == O2N_CHEATS_OK);
+        assert(!strcmp(profile.entries[0].name, "移动速度"));
+        o2n_cheats_free_profile(&profile);
+    }
+    const char *partial = ".build/test-partial-lang.ini";
+    FILE *file = fopen(partial, "wb");
+    assert(file);
+    assert(fputs("\xef\xbb\xbfStatus = 状态\r\nSave = \xff\nUnknownKey = ignored\n", file) >= 0);
+    assert(!fclose(file));
+    assert(o2n_lang_load(partial));
+    assert(!strcmp(o2n_text(UI_Status), "状态"));
+    assert(!strcmp(o2n_text(UI_Save), "Save Block"));
+    assert(!strcmp(o2n_text(UI_Games), "Select Game"));
+    assert(!remove(partial));
+    assert(!o2n_lang_load(".build/no-such-language.ini"));
+    assert(!strcmp(o2n_text(UI_Status), "Status"));
+    O2nCheatsIni bad = INI("game = A\n[x]\nname = X\nlevels = Off / On\n"
+                           "levels.zh-Hans = 关 / 开 / 最大\nlevel = 1\npatch = main+4 1 2\n");
+    assert(o2n_cheats_parse(&bad, &profile) == O2N_CHEATS_INVALID);
+}
+
 int main(void)
 {
+    test_language();
     test_profiles();
     test_round_trip();
     test_blocks_and_conflicts();

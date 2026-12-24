@@ -11,8 +11,21 @@
 
 1. 将 `O2N-Cheats.ovl` 放到 SD 卡 `/switch/.overlays/`（`O2N-Cheats.nro` 可选放到 `/switch/`）。
 2. 将对应游戏的 `cheats.ini` 放到 `/switch/ounce2nx/games/<游戏目录>/cheats.ini`（或 `/switch/ounce2nx/cheats/<游戏目录>.ini`）。
-3. **首次启用实时金手指**：在主界面唤出 Ultrahand → `O2N-Cheats` → 选择游戏 → 进入「设置下次启动时的档位」→ **保存区块**（将共享钩子写入 `game.ini` 及 `updates/*/game.ini` 的 `# BEGIN O2N-CHEATS ... # END O2N-CHEATS` 区块）。
-4. **游戏内实时切换**：进游戏后随时唤出 `O2N-Cheats`，顶部变为**实时模式**后按 `A` 即可立即生效，无需重启游戏。
+3. **首次启用实时金手指**：在主界面唤出 Ultrahand → `O2N-Cheats` → 选择游戏 → 进入「下次启动设置」→ **保存区块**（将共享钩子写入 `game.ini` 及 `updates/*/game.ini` 的 `# BEGIN O2N-CHEATS ... # END O2N-CHEATS` 区块）。
+4. **游戏内实时切换**：进游戏后随时唤出 `O2N-Cheats`，状态变为**已连接 · 控制块已找到**后按 `A` 即可立即生效，无需重启游戏。
+
+## 插件语言
+
+插件内置英文。简体和繁体中文系统均可将 `lang/O2N-Cheats/zh-Hans.ini` 复制到 SD 卡的 `/switch/.overlays/lang/O2N-Cheats/zh-Hans.ini`，使用简体中文界面。文件或界面翻译项缺失时回退到英文。运行 `make stage-overlay` 可将插件和语言文件放入 `dist/SD-Root/`。
+
+在金手指条目中，将可选翻译写在对应默认字段之后、第一个 `level` 之前。档位数量及顺序须一致。旧配置没有翻译字段时仍显示原文。
+
+```ini
+name = God Mode
+name.zh-Hans = 无敌模式
+levels = Off / On
+levels.zh-Hans = 关闭 / 开启
+```
 
 ## 兼容性：需要更换游戏 NSP 吗？
 

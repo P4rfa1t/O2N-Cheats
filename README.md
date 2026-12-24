@@ -12,7 +12,20 @@ English | [简体中文](README.zh-CN.md)
 1. Copy `O2N-Cheats.ovl` to `sdmc:/switch/.overlays/` (and optionally `O2N-Cheats.nro` to `sdmc:/switch/`).
 2. Place each game's `cheats.ini` at `sdmc:/switch/ounce2nx/games/<game-folder>/cheats.ini` (or `sdmc:/switch/ounce2nx/cheats/<game-folder>.ini`).
 3. **First-time setup (live mode)**: Open `O2N-Cheats` from Ultrahand on the HOME screen, select your game, open **Next-boot settings**, and save the block once. This writes the shared hooks into `# BEGIN O2N-CHEATS ... # END O2N-CHEATS` inside `game.ini` (and `updates/*/game.ini`).
-4. **In-game live toggling**: Launch the game and open Ultrahand → `O2N-Cheats`. Once the header shows live mode, press `A` on any cheat to toggle or cycle levels immediately without restarting.
+4. **In-game live toggling**: Launch the game and open Ultrahand → `O2N-Cheats`. Once Status shows **Connected · Live Ready**, press `A` on any cheat to toggle or cycle levels immediately without restarting.
+
+## Overlay language
+
+English is built in. For either Chinese system setting, copy `lang/O2N-Cheats/zh-Hans.ini` to `/switch/.overlays/lang/O2N-Cheats/zh-Hans.ini` on the SD card. Both use Simplified Chinese. Missing files or individual UI keys fall back to English. Run `make stage-overlay` to stage the overlay and translation under `dist/SD-Root/`.
+
+In a cheat section, put optional translations after their defaults and before the first `level`. Keep the same number and order of levels. Existing profiles without translations keep their original labels.
+
+```ini
+name = God Mode
+name.zh-Hans = 无敌模式
+levels = Off / On
+levels.zh-Hans = 关闭 / 开启
+```
 
 ## Compatibility: Do You Need a Custom NSP?
 

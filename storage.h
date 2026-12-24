@@ -12,6 +12,7 @@ enum { O2N_CHEATS_GAMES = 128, O2N_CHEATS_FOLDER = 96 };
 typedef struct {
     char folder[O2N_CHEATS_FOLDER];
     char name[O2N_CHEATS_NAME];
+    unsigned count;
 } O2nCheatGame;
 
 typedef struct {

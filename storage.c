@@ -1,6 +1,7 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "storage.h"
+#include "lang.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -166,6 +167,7 @@ O2nCheatsResult o2n_cheats_discover(const char *root, O2nCheatCatalog *catalog)
             O2nCheatGame *row = &catalog->games[catalog->count++];
             strcpy(row->folder, item->d_name);
             strcpy(row->name, profile->name);
+            row->count = profile->count;
         }
         o2n_cheats_free_profile(profile);
     }
@@ -482,12 +484,12 @@ O2nCheatsResult o2n_cheats_save_sd(const char *root, const char *folder, const O
 const char *o2n_cheats_error_text(O2nCheatsResult result)
 {
     switch (result) {
-        case O2N_CHEATS_OK: return "保存成功，下次启动游戏生效。";
-        case O2N_CHEATS_MISSING: return "未找到 game.ini 或 cheats.ini。";
-        case O2N_CHEATS_INVALID: return "配置无效或游戏版本不匹配。";
-        case O2N_CHEATS_CONFLICT: return "配置已变更、区块未知或补丁地址冲突。";
-        case O2N_CHEATS_NO_MEMORY: return "内存不足。";
-        case O2N_CHEATS_IO: return "SD 卡读写失败。";
+        case O2N_CHEATS_OK: return o2n_text(UI_Saved);
+        case O2N_CHEATS_MISSING: return o2n_text(UI_Missing);
+        case O2N_CHEATS_INVALID: return o2n_text(UI_Invalid);
+        case O2N_CHEATS_CONFLICT: return o2n_text(UI_Conflict);
+        case O2N_CHEATS_NO_MEMORY: return o2n_text(UI_Memory);
+        case O2N_CHEATS_IO: return o2n_text(UI_IO);
     }
-    return "无法处理配置。";
+    return o2n_text(UI_Error);
 }

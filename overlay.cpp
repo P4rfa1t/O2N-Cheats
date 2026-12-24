@@ -1,5 +1,15 @@
 #include <bit>
+#include <string>
 #include <vector>
+
+#include "lang.h"
+
+static const char *o2nFooter()
+{
+    static const std::string footer = std::string("\uE0E1  ") + o2n_text(UI_Back) +
+                                      "     \uE0E0  " + o2n_text(UI_Confirm);
+    return footer.c_str();
+}
 
 #define TESLA_INIT_IMPL
 #include <tesla.hpp>
@@ -18,6 +28,49 @@ using tsl::elm::OverlayFrame;
 using tsl::elm::Element;
 
 unsigned showGeneration = 0;
+
+class StatusRow final : public ListItem {
+public:
+    explicit StatusRow(const char *value) : ListItem(o2n_text(UI_Status), value) {}
+
+    Element *requestFocus(Element *, tsl::FocusDirection) override { return nullptr; }
+};
+
+// Commit the visual state only after the page accepts the change.
+class Toggle final : public tsl::elm::ToggleListItem {
+public:
+    explicit Toggle(const O2nCheatEntry &entry)
+        : ToggleListItem(entry.name, false, entry.levels[1].label, entry.levels[0].label) {}
+
+    bool onClick(u64 keys) override { return ListItem::onClick(keys); }
+};
+
+struct CheatRow {
+    ListItem *item = nullptr;
+    Toggle *toggle = nullptr;
+
+    ListItem *create(const O2nCheatEntry &entry)
+    {
+        if (entry.count == 2) {
+            toggle = new Toggle(entry);
+            item = toggle;
+        } else {
+            item = new ListItem(entry.name);
+        }
+        return item;
+    }
+
+    void show(const O2nCheatEntry &entry, unsigned level) const
+    {
+        if (level >= entry.count) {
+            item->setValue(o2n_text(UI_Unknown), true);
+        } else if (toggle) {
+            toggle->setState(level == 1);
+        } else {
+            item->setValue(entry.levels[level].label);
+        }
+    }
+};
 
 class GamePage : public tsl::Gui {
 protected:
@@ -59,10 +112,10 @@ public:
             if (loaded != O2N_CHEATS_OK) {
                 text = o2n_cheats_error_text(loaded);
             } else {
-                text = different ? "基础与更新配置不同，保存时同步。" : "选择档位，保存后重启游戏。";
+                text = different ? o2n_text(UI_Different) : o2n_text(UI_Idle);
             }
         }
-        status = new CategoryHeader(text);
+        status = new StatusRow(text);
         list->addItem(status);
         if (opened == O2N_CHEATS_OK) {
             for (unsigned i = 0; i < profile.count; ++i) {
@@ -72,8 +125,8 @@ public:
                 if (!hasPatch) {
                     continue;
                 }
-                auto *item = new ListItem(entry.name, entry.levels[selection[i]].label);
-                rows[i] = item;
+                auto *item = rows[i].create(entry);
+                rows[i].show(entry, selection[i]);
                 item->setClickListener([this, i](u64 keys) {
                     if (!(keys & HidNpadButton_A)) {
                         return false;
@@ -84,20 +137,20 @@ public:
                         next = (next + 1) % entry.count;
                     } while (next && !entry.levels[next].body);
                     selection[i] = static_cast<unsigned char>(next);
-                    rows[i]->setValue(entry.levels[next].label);
-                    status->setText("按「保存区块」写入 SD 卡。");
+                    rows[i].show(entry, next);
+                    status->setValue(o2n_text(UI_Dirty));
                     return true;
                 });
                 list->addItem(item);
             }
-            auto *save = new ListItem("保存区块");
+            auto *save = new ListItem(o2n_text(UI_Save));
             save->setClickListener([this](u64 keys) { return apply(keys, false); });
             list->addItem(save);
-            auto *remove = new ListItem("移除区块");
+            auto *remove = new ListItem(o2n_text(UI_Remove));
             remove->setClickListener([this](u64 keys) { return apply(keys, true); });
             list->addItem(remove);
         }
-        return frame("game.ini 区块模式", list);
+        return frame(o2n_text(UI_Boot), list);
     }
 
 private:
@@ -112,19 +165,20 @@ private:
         if (remove && result == O2N_CHEATS_OK) {
             std::memset(selection, 0, sizeof(selection));
             for (unsigned i = 0; i < profile.count; ++i) {
-                if (rows[i]) {
-                    rows[i]->setValue(profile.entries[i].levels[0].label);
+                if (rows[i].item) {
+                    rows[i].show(profile.entries[i], 0);
                 }
             }
         }
-        status->setText(recovery ? "SD 替换未完成，请重新打开检查。" :
-                        o2n_cheats_error_text(result));
+        status->setValue(recovery ? o2n_text(UI_Recovery) :
+                         remove && result == O2N_CHEATS_OK ? o2n_text(UI_Removed) :
+                         o2n_cheats_error_text(result));
         return true;
     }
 
     O2nCheatSelection selection{};
-    ListItem *rows[O2N_CHEATS_ENTRIES]{};
-    CategoryHeader *status = nullptr;
+    CheatRow rows[O2N_CHEATS_ENTRIES]{};
+    ListItem *status = nullptr;
 };
 
 class LivePage final : public GamePage {
@@ -140,13 +194,13 @@ public:
     Element *createUI() override
     {
         auto *list = new List();
-        status = new CategoryHeader(opened == O2N_CHEATS_OK ? "game.ini 区块模式" :
-                                    o2n_cheats_error_text(opened));
+        status = new StatusRow(opened == O2N_CHEATS_OK ? o2n_text(UI_Disk) :
+                               o2n_cheats_error_text(opened));
         list->addItem(status);
         if (opened != O2N_CHEATS_OK) {
             return frame("O2N-Cheats", list);
         }
-        auto *disk = new ListItem("设置下次启动时的档位");
+        auto *disk = new ListItem(o2n_text(UI_Boot));
         disk->setClickListener([this](u64 keys) {
             if (!(keys & HidNpadButton_A)) {
                 return false;
@@ -158,19 +212,11 @@ public:
             return true;
         });
         list->addItem(disk);
-        for (unsigned i = 0; i < profile.count; ++i) {
-            auto &entry = profile.entries[i];
-            if (entry.slot < 0) {
-                continue;
-            }
-            auto *item = new ListItem(entry.name, "等待控制块");
-            rows[i] = item;
-            item->setClickListener([this, i](u64 keys) { return changeLevel(i, keys); });
-            list->addItem(item);
-            hasSlots = true;
-        }
+        hasSlots = std::any_of(profile.entries, profile.entries + profile.count,
+                               [](const auto &entry) { return entry.slot >= 0; });
         if (hasSlots) {
-            auto *rescan = new ListItem("重新扫描控制块");
+            status->setValue(o2n_text(UI_Scanning));
+            auto *rescan = new ListItem(o2n_text(UI_Rescan));
             rescan->setClickListener([this](u64 keys) {
                 if (!(keys & HidNpadButton_A)) {
                     return false;
@@ -181,8 +227,19 @@ public:
                 return true;
             });
             list->addItem(rescan);
+            list->addItem(new CategoryHeader(o2n_text(UI_Toggles)));
         }
-        return frame("实时与存盘设置", list);
+        for (unsigned i = 0; i < profile.count; ++i) {
+            auto &entry = profile.entries[i];
+            if (entry.slot < 0) {
+                continue;
+            }
+            auto *item = rows[i].create(entry);
+            item->setValue("—", true);
+            item->setClickListener([this, i](u64 keys) { return changeLevel(i, keys); });
+            list->addItem(item);
+        }
+        return frame(o2n_text(UI_Settings), list);
     }
 
     void update() override
@@ -203,18 +260,17 @@ public:
         if (state != O2N_LIVE_SCANNING) {
             nextPoll = now + std::chrono::milliseconds(600);
         }
-        status->setText(state == O2N_LIVE_READY ? "实时模式（立即生效）" :
-                        state == O2N_LIVE_SCANNING ? "正在扫描实时控制块…" :
-                        "区块模式 · 实时控制块不可用");
+        status->setValue(state == O2N_LIVE_READY ? o2n_text(UI_Ready) :
+                         state == O2N_LIVE_SCANNING ? o2n_text(UI_Scanning) :
+                         o2n_text(UI_Offline));
         for (unsigned i = 0; i < profile.count; ++i) {
-            if (!rows[i]) {
-                continue;
+            if (rows[i].item) {
+                if (state == O2N_LIVE_READY) {
+                    rows[i].show(profile.entries[i], currentLevel(i));
+                } else {
+                    rows[i].item->setValue("—", true);
+                }
             }
-            unsigned level = currentLevel(i);
-            const auto &entry = profile.entries[i];
-            rows[i]->setValue(state != O2N_LIVE_READY ? "等待控制块" :
-                              level == entry.count ? "未知档位" : entry.levels[level].label,
-                              state != O2N_LIVE_READY);
         }
     }
 
@@ -238,9 +294,9 @@ private:
         unsigned current = currentLevel(i);
         unsigned next = current == entry.count ? 0 : (current + 1) % entry.count;
         if (o2n_cheats_live_write(&live, &profile, i, next)) {
-            rows[i]->setValue(entry.levels[next].label);
+            rows[i].show(entry, next);
         } else {
-            status->setText("实时写入未确认，请检查控制块。");
+            status->setValue(o2n_text(UI_WriteFailed));
             state = O2N_LIVE_UNAVAILABLE;
         }
         nextPoll = std::chrono::steady_clock::now() + std::chrono::milliseconds(600);
@@ -249,8 +305,8 @@ private:
 
     O2nCheatLive live{};
     O2nCheatLiveState state = O2N_LIVE_UNAVAILABLE;
-    ListItem *rows[O2N_CHEATS_ENTRIES]{};
-    CategoryHeader *status = nullptr;
+    CheatRow rows[O2N_CHEATS_ENTRIES]{};
+    ListItem *status = nullptr;
     std::chrono::steady_clock::time_point nextPoll{};
     unsigned generation = 0;
     bool hasSlots = false;
@@ -260,21 +316,22 @@ class GamesPage final : public tsl::Gui {
 public:
     Element *createUI() override
     {
-        auto *frame = new OverlayFrame("O2N-Cheats", "选择游戏");
+        auto *frame = new OverlayFrame("O2N-Cheats", o2n_text(UI_Games));
         auto *list = new List();
         auto catalog = std::make_unique<O2nCheatCatalog>();
         O2nCheatsResult result = o2n_cheats_discover(O2N_CHEATS_SD, catalog.get());
         if (result != O2N_CHEATS_OK) {
             list->addItem(new CategoryHeader(o2n_cheats_error_text(result)));
         } else if (!catalog->count) {
-            list->addItem(new CategoryHeader("未找到有效的 cheats.ini"));
+            list->addItem(new CategoryHeader(o2n_text(UI_Empty)));
         }
         if (catalog->skipped) {
-            list->addItem(new CategoryHeader("载入失败或超出上限的配置", false));
+            list->addItem(new CategoryHeader(o2n_text(UI_Skipped), false));
         }
         for (unsigned i = 0; i < catalog->count; ++i) {
             const auto &game = catalog->games[i];
-            auto *item = new ListItem(game.name, game.folder);
+            auto *item = new ListItem(game.name, std::to_string(game.count) + " " +
+                                      o2n_text(game.count == 1 ? UI_Cheat : UI_Cheats));
             item->setClickListener([folder = std::string(game.folder)](u64 keys) {
                 if (!(keys & HidNpadButton_A)) {
                     return false;
@@ -293,7 +350,21 @@ public:
 
 class Overlay final : public tsl::Overlay {
 public:
-    void initServices() override { mounted = R_SUCCEEDED(fsdevMountSdmc()); }
+    void initServices() override
+    {
+        mounted = R_SUCCEEDED(fsdevMountSdmc());
+        if (mounted && R_SUCCEEDED(setInitialize())) {
+            u64 code;
+            SetLanguage language;
+            if (R_SUCCEEDED(setGetSystemLanguage(&code)) &&
+                R_SUCCEEDED(setMakeLanguage(code, &language)) &&
+                (language == SetLanguage_ZHCN || language == SetLanguage_ZHHANS ||
+                 language == SetLanguage_ZHTW || language == SetLanguage_ZHHANT)) {
+                o2n_lang_load("sdmc:/switch/.overlays/lang/O2N-Cheats/zh-Hans.ini");
+            }
+            setExit();
+        }
+    }
 
     void exitServices() override
     {
@@ -316,17 +387,6 @@ private:
 };
 
 } // namespace o2n::cheats
-
-/* The plugin UI uses Simplified Chinese on every console. Keep Tesla's
- * native shared-font renderer and select its Simplified Chinese fallback. */
-extern "C" Result __wrap_setMakeLanguage(u64, SetLanguage *language)
-{
-    if (!language) {
-        return MAKERESULT(Module_Libnx, LibnxError_BadInput);
-    }
-    *language = SetLanguage_ZHHANS;
-    return 0;
-}
 
 int main(int argc, char **argv)
 {

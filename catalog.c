@@ -1,4 +1,6 @@
 #include "catalog.h"
+#include "ini_text.h"
+#include "lang.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -9,51 +11,6 @@
 enum { PROFILE_LIMIT = 128 * 1024, LINE_LIMIT = 1024 };
 static const char entry_marker[] = "# O2N-CHEATS entry ";
 static const char startup_marker[] = "# O2N-CHEATS startup\n";
-
-static char *trim(char *text)
-{
-    while (*text && isspace((unsigned char)*text)) {
-        ++text;
-    }
-    size_t n = strlen(text);
-    while (n && isspace((unsigned char)text[n - 1])) {
-        text[--n] = '\0';
-    }
-    return text;
-}
-
-static int label(char *out, size_t capacity, const char *value)
-{
-    size_t n = strlen(value);
-    if (!n || n >= capacity || *out) {
-        return 0;
-    }
-    /* Tesla's renderer expects valid UTF-8, including for SD-provided labels. */
-    for (size_t i = 0; i < n;) {
-        unsigned char first = (unsigned char)value[i++];
-        if (first >= 0x20 && first < 0x7f) {
-            continue;
-        }
-        unsigned count = first >= 0xf0 && first <= 0xf4 ? 3 :
-                         first >= 0xe0 && first <= 0xef ? 2 :
-                         first >= 0xc2 && first <= 0xdf ? 1 : 0;
-        if (!count || count > n - i) {
-            return 0;
-        }
-        unsigned char second = (unsigned char)value[i];
-        if ((first == 0xe0 && second < 0xa0) || (first == 0xed && second >= 0xa0) ||
-            (first == 0xf0 && second < 0x90) || (first == 0xf4 && second >= 0x90)) {
-            return 0;
-        }
-        while (count--) {
-            if (((unsigned char)value[i++] & 0xc0) != 0x80) {
-                return 0;
-            }
-        }
-    }
-    memcpy(out, value, n + 1);
-    return 1;
-}
 
 static int identifier(const char *value)
 {
@@ -265,6 +222,7 @@ static O2nCheatsResult parse(const O2nCheatsIni *ini, O2nCheatProfile *profile)
     }
     O2nCheatEntry *entry = NULL;
     int selected = -1;
+    O2nCheatEntry translated = {0};
     while (line < end) {
         const char *nl = memchr(line, '\n', (size_t)(end - line));
         size_t n = (size_t)((nl ? nl : end) - line);
@@ -289,6 +247,7 @@ static O2nCheatsResult parse(const O2nCheatsIni *ini, O2nCheatProfile *profile)
             if (!identifier(key + 1) || !label(entry->id, sizeof(entry->id), key + 1)) {
                 return O2N_CHEATS_INVALID;
             }
+            memset(&translated, 0, sizeof(translated));
             entry->slot = -1;
             selected = -1;
             continue;
@@ -328,6 +287,18 @@ static O2nCheatsResult parse(const O2nCheatsIni *ini, O2nCheatProfile *profile)
                 ok = label(entry->name, sizeof(entry->name), value);
             } else if (!strcmp(key, "levels")) {
                 ok = levels(entry, value);
+            } else if (!strcmp(key, "name.zh-Hans") && entry->name[0]) {
+                ok = label(translated.name, sizeof(translated.name), value);
+                if (ok && o2n_lang_chinese()) {
+                    strcpy(entry->name, translated.name);
+                }
+            } else if (!strcmp(key, "levels.zh-Hans")) {
+                ok = levels(&translated, value) && translated.count == entry->count;
+                if (ok && o2n_lang_chinese()) {
+                    for (unsigned i = 0; i < entry->count; ++i) {
+                        strcpy(entry->levels[i].label, translated.levels[i].label);
+                    }
+                }
             } else if (!strcmp(key, "slot") && entry->slot < 0 &&
                        number(value, &slot) && slot < O2N_CHEATS_SLOTS) {
                 entry->slot = (int)slot;
