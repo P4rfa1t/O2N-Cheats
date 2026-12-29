@@ -1,8 +1,8 @@
-# O2NX-Cheats Architecture & Implementation
+# O2N-Cheats Architecture & Implementation
 
 English | [简体中文](ARCHITECTURE.zh-CN.md)
 
-This document explains how **O2NX-Cheats** provides both offline `patches.ini` cheat management and **zero-polling, in-game live toggling** for Switch 2 titles running under **Ounce2NX** on Switch 1.
+This document explains how **O2N-Cheats** provides both offline `patches.ini` cheat management and **zero-polling, in-game live toggling** for Switch 2 titles running under **Ounce2NX** on Switch 1.
 
 ---
 
@@ -13,7 +13,7 @@ Traditional Switch cheat overlays (EdiZon, Breeze, `dmnt:cht` `.txt` scripts) fa
 1. **Launcher Build ID mismatch**: Atmosphère `dmnt:cht` inspects the process's primary NSO, which is Ounce2NX's launcher (`o2n-game.nso`) rather than the guest game's `main`.
 2. **`main` base offset mismatch**: Ounce2NX maps the guest game's modules (`rtld`, `main`, `subsdk*`, `sdk`) into its own managed address space, so `main+offset` pointers in standard `.txt` cheat scripts resolve to the wrong region.
 
-`O2NX-Cheats` solves both problems **without modifying Ounce2NX's runtime** by keeping game-relative addressing inside native AArch64 hooks and exposing a tiny, self-describing RW control block that `O2NX-Cheats.ovl` discovers dynamically.
+`O2N-Cheats` solves both problems **without modifying Ounce2NX's runtime** by keeping game-relative addressing inside native AArch64 hooks and exposing a tiny, self-describing RW control block that `O2N-Cheats.ovl` discovers dynamically.
 
 ---
 
@@ -21,7 +21,7 @@ Traditional Switch cheat overlays (EdiZon, Breeze, `dmnt:cht` `.txt` scripts) fa
 
 ```text
 +-----------------------------------------------------------------------+
-| 1. Offline / First-Time Save (O2NX-Cheats.ovl)                          |
+| 1. Offline / First-Time Save (O2N-Cheats.ovl)                          |
 |    Reads /switch/ounce2nx/games/<game>/cheats.ini                     |
 |    Writes patches.ini beside game.ini and removes legacy blocks      |
 |    from base and updates (with conflict checks and atomic rollback)   |
@@ -50,7 +50,7 @@ Traditional Switch cheat overlays (EdiZon, Breeze, `dmnt:cht` `.txt` scripts) fa
                                     |
                                     v
 +-----------------------------------------------------------------------+
-| 4. Live Toggling (O2NX-Cheats.ovl via Atmosphère `dmnt:cht`)           |
+| 4. Live Toggling (O2N-Cheats.ovl via Atmosphère `dmnt:cht`)           |
 |    - ForceOpenCheatProcess (IPC 65003) + GetCheatProcessMetadata      |
 |    - Pass 1 fast probe: scans only the last 4 KiB of each Perm_Rw map |
 |      -> locates the BSS-tail control block in milliseconds            |
@@ -77,7 +77,7 @@ AArch64 `B` / `BL` instructions have a `±128 MiB` range:
 | `0x00` | 16 B | `magic` | 8–15 ASCII chars (`[A-Za-z0-9_-]`), zero-padded. Unique per game profile. |
 | `0x10` | 4 B | `version` | ASCII `"O2N1"` |
 | `0x14` | 4 B | `slot_count` | Little-endian `uint32_t` (`1..64`) |
-| `0x18` | `4 * N` B | `slots[]` | Little-endian `uint32_t` array read by game hooks and written by `O2NX-Cheats.ovl` |
+| `0x18` | `4 * N` B | `slots[]` | Little-endian `uint32_t` array read by game hooks and written by `O2N-Cheats.ovl` |
 
 **Invariants**:
 - Must be 4-byte aligned and reside completely inside a single `Perm_Rw` mapping.
@@ -88,7 +88,7 @@ AArch64 `B` / `BL` instructions have a `±128 MiB` range:
 
 ## 5. `dmnt:cht` Live Client (`live.c`)
 
-`O2NX-Cheats.ovl` uses Atmosphère's public `dmnt:cht` IPC commands directly:
+`O2N-Cheats.ovl` uses Atmosphère's public `dmnt:cht` IPC commands directly:
 
 | Command ID | Name | Role |
 | --- | --- | --- |
@@ -105,7 +105,7 @@ Before writing, `o2n_cheats_live_write()` re-verifies the PID and control block 
 
 ## 6. Standalone patches on Ounce2NX 0.1.8
 
-The O2NX-Cheats rename retains the `O2N1` control-block version, profile magic strings, O2N-CHEATS legacy markers, and `.o2n-cheats.bak` suffix for compatibility with existing installations.
+O2N-Cheats retains the `O2N1` control-block version, profile magic strings, O2N-CHEATS legacy markers, and `.o2n-cheats.bak` suffix for compatibility with existing installations.
 
 - The overlay reads `patches.ini` first. If it is missing, the first legacy block in the base or update configurations supplies the selection. A stale file requires explicit removal.
 - Saving reads the NSO0 Build ID at offset `0x40` from the highest numeric update containing `exefs/main`, then falls back to `base/exefs/main` and `exefs/main`. The overlay verifies an explicit `build_id` and writes `module_id = main ...` in lowercase hex.

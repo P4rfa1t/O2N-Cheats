@@ -1,16 +1,16 @@
-# O2NX-Cheats
+# O2N-Cheats
 
 [English](README.md) | 简体中文
 
-**O2NX-Cheats** 是面向 **Ounce2NX** 的通用多游戏金手指工具，无需修改 Ounce2NX 运行时本体，提供：
+**O2N-Cheats** 是面向 **Ounce2NX** 的通用多游戏金手指工具，无需修改 Ounce2NX 运行时本体，提供：
 
-- **`O2NX-Cheats.ovl`**：Ultrahand / Tesla 侧边栏插件，支持**游戏内实时开关**（基于轻量 RW 控制块 + 大气层 `dmnt:cht`）与离线 `patches.ini` 补丁管理。
+- **`O2N-Cheats.ovl`**：Ultrahand / Tesla 侧边栏插件，支持**游戏内实时开关**（基于轻量 RW 控制块 + 大气层 `dmnt:cht`）与离线 `patches.ini` 补丁管理。
 
 ## 安装方法
 
-1. 从 [Releases](https://github.com/P4rfa1t/O2NX-Cheats/releases) 下载 `O2NX-Cheats-v*.zip`，将压缩包内 `SD-Root/` 合并复制到 Switch SD 卡根目录；或手动放置：
-   - `O2NX-Cheats.ovl` → `sdmc:/switch/.overlays/O2NX-Cheats.ovl`
-   - *（可选中文界面）* `lang/O2NX-Cheats/zh-Hans.ini` → `sdmc:/switch/.overlays/lang/O2NX-Cheats/zh-Hans.ini`
+1. 从 [Releases](https://github.com/P4rfa1t/O2N-Cheats/releases) 下载 `O2N-Cheats-v*.zip`，将压缩包内 `SD-Root/` 合并复制到 Switch SD 卡根目录；或手动放置：
+   - `O2N-Cheats.ovl` → `sdmc:/switch/.overlays/O2N-Cheats.ovl`
+   - *（可选中文界面）* `lang/O2N-Cheats/zh-Hans.ini` → `sdmc:/switch/.overlays/lang/O2N-Cheats/zh-Hans.ini`
    - 各游戏 `cheats.ini` → `sdmc:/switch/ounce2nx/games/<游戏目录>/cheats.ini`（备选路径：`sdmc:/switch/ounce2nx/cheats/<游戏目录>.ini`）。
 2. 请确保 `<游戏目录>` 与 SD 卡上 Ounce2NX 实际的游戏目录名一致（即包含 `game.ini` 的目录，例如 `persona-3-reload`、`fire-emblem-fortune-s-weave`、`bananza` 或 `donkey-kong-bananza`）。
 
@@ -20,16 +20,15 @@ Ounce2NX 0.1.8 在游戏启动时读取 `/switch/ounce2nx/games/<游戏目录>/p
 
 插件优先读取 `patches.ini`，缺失时从旧版 `game.ini` 区块恢复档位。保存或移除补丁会自动清理 `game.ini` 和 `updates/*/game.ini` 中的旧版 O2N-Cheats 区块。没有旧区块的文件保持原样。
 
-## 从旧版 O2N-Cheats 升级注意事项
+## 旧版本升级注意事项
 
-1. **删除旧版插件。** 从 SD 卡删除 `/switch/.overlays/O2N-Cheats.ovl`，避免 Ultrahand 同时显示新旧两个入口。也可删除旧语言文件 `/switch/.overlays/lang/O2N-Cheats/zh-Hans.ini`，新版插件仍支持回退读取此路径。
-2. **需要 Ounce2NX 0.1.8 或更高版本。** O2NX-Cheats 将独立补丁文件 `patches.ini` 保存在 `game.ini` 同级目录。
-3. **自动清理旧区块。** 在新版插件中执行一次**保存补丁 (+)** 即可将原有档位迁移至 `patches.ini`，也可选择**移除补丁**关闭金手指。两种操作都会自动清理 `game.ini` 和 `updates/*/game.ini` 中残留的 `# BEGIN O2N-CHEATS ... # END O2N-CHEATS` 区块，无需手动编辑配置。
-4. **兼容现有配置。** 不需要修改各游戏原有的 `cheats.ini` 文件，实时控制块及其协议也保持兼容。
+1. **需要 Ounce2NX 0.1.8 或更高版本。** O2N-Cheats 将独立补丁文件 `patches.ini` 保存在 `game.ini` 同级目录，仅在清理旧区块时修改 `game.ini`。
+2. **自动清理旧区块。** 在新版插件中执行一次**保存补丁 (+)** 即可将原有档位迁移至 `patches.ini`，也可选择**移除补丁**关闭金手指。两种操作都会自动清理 `game.ini` 和 `updates/*/game.ini` 中残留的 `# BEGIN O2N-CHEATS ... # END O2N-CHEATS` 区块，无需手动编辑配置。
+3. **完全兼容现有配置。** 保留各游戏原有的 `cheats.ini` 文件，直接覆盖 SD 卡中的 `/switch/.overlays/O2N-Cheats.ovl` 即可升级，Ultrahand 仍只显示一个插件入口。实时控制块及其协议也保持兼容。
 
 ## 使用教程
 
-唤出 Ultrahand / Tesla（默认快捷键 `L + 十字键下 + 右摇杆按下`），打开 **`O2NX-Cheats`**。在 **选择游戏** 列表页中：
+唤出 Ultrahand / Tesla（默认快捷键 `L + 十字键下 + 右摇杆按下`），打开 **`O2N-Cheats`**。在 **选择游戏** 列表页中：
 - 右侧显示 **`<数量> · 实时`** 的游戏支持游戏内实时切换（如《女神异闻录 3 Reload》、《火焰纹章：万缕千丝》）。
 - 右侧仅显示 **`<数量>`** 的游戏属于**启动时生效的离线金手指**（如《大金刚 Bananza》），点进去会直接打开开关列表。
 
@@ -37,7 +36,7 @@ Ounce2NX 0.1.8 在游戏启动时读取 `/switch/ounce2nx/games/<游戏目录>/p
 
 离线金手指在 Ounce2NX 启动游戏时注入补丁，因此修改后需**重启游戏**生效：
 
-1. 在 `O2NX-Cheats` 中选择游戏（自动直达 **下次启动设置** 页面）。
+1. 在 `O2N-Cheats` 中选择游戏（自动直达 **下次启动设置** 页面）。
 2. 按 **`A`** 切换任意金手指的开关或档位，状态栏会变为 **`尚未保存`**。
 3. 通过以下任意方式写入配置：
    - 直接按 **`+`** 键一键保存，**或**
@@ -50,11 +49,11 @@ Ounce2NX 0.1.8 在游戏启动时读取 `/switch/ounce2nx/games/<游戏目录>/p
 ### 模式 B：游戏内实时金手指（如《女神异闻录 3 Reload》、《火焰纹章：万缕千丝》）
 
 1. **首次初始化（进游戏前在主界面操作一次即可）**：
-   - 唤出 `O2NX-Cheats` → 选择游戏 → 进入 **`下次启动设置`** → 按 **`+`**（或点击 **`保存补丁 (+)`**）。
+   - 唤出 `O2N-Cheats` → 选择游戏 → 进入 **`下次启动设置`** → 按 **`+`**（或点击 **`保存补丁 (+)`**）。
    - 插件会将共用启动钩子与默认档位写入 `patches.ini`。
-2. **启动游戏**，进游戏后随时唤出 `O2NX-Cheats` → 选择该游戏。
+2. **启动游戏**，进游戏后随时唤出 `O2N-Cheats` → 选择该游戏。
 3. 等待状态栏显示 **`已连接 · 控制块已找到`**（若游戏稍晚才初始化控制块，可点 **`重新扫描控制块`**）。
-4. 在 **O2NX-Cheats 实时开关** 下方按 **`A`** 即可**立即生效**，无需重启游戏。
+4. 在 **O2N-Cheats 实时开关** 下方按 **`A`** 即可**立即生效**，无需重启游戏。
 5. *（可选）* 调好实时组合后，点 **`保存当前实时档位为启动默认`** 即可一键写回 `patches.ini`，下次启动自动保持当前状态。
 
 ### 常见状态提示排查
@@ -69,7 +68,7 @@ Ounce2NX 0.1.8 在游戏启动时读取 `/switch/ounce2nx/games/<游戏目录>/p
 
 ## 插件语言
 
-插件内置英文。简体和繁体中文系统均可将 `lang/O2NX-Cheats/zh-Hans.ini` 复制到 SD 卡的 `/switch/.overlays/lang/O2NX-Cheats/zh-Hans.ini`，使用简体中文界面。插件优先读取新语言文件，读取失败时回退到旧路径。缺失的翻译项使用英文。运行 `make stage-overlay` 可将插件和语言文件放入 `dist/SD-Root/`。
+插件内置英文。简体和繁体中文系统均可将 `lang/O2N-Cheats/zh-Hans.ini` 复制到 SD 卡的 `/switch/.overlays/lang/O2N-Cheats/zh-Hans.ini`，使用简体中文界面。文件或界面翻译项缺失时回退到英文。运行 `make stage-overlay` 可将插件和语言文件放入 `dist/SD-Root/`。
 
 在金手指条目中，将可选翻译写在对应默认字段之后、第一个 `level` 之前。档位数量及顺序须一致。旧配置没有翻译字段时仍显示原文。
 
@@ -82,7 +81,7 @@ levels.zh-Hans = 关闭 / 开启
 
 ## 兼容性：需要更换游戏 NSP 吗？
 
-**Ounce2NX 0.1.8 及以上版本原生支持就近分配 cave 和 RX 页尾补丁。** 包括《女神异闻录 3 Reload》在内的所有内置示例均可使用原版引导 NSP，只需安装 `cheats.ini` 和 `O2NX-Cheats.ovl`：
+**Ounce2NX 0.1.8 及以上版本原生支持就近分配 cave 和 RX 页尾补丁。** 包括《女神异闻录 3 Reload》在内的所有内置示例均可使用原版引导 NSP，只需安装 `cheats.ini` 和 `O2N-Cheats.ovl`：
 
 | 游戏 `main` 体积 | 钩子存放位置 | 是否需要更新引导 NSP？ | 代表游戏 |
 | --- | --- | --- | --- |
@@ -108,8 +107,8 @@ python3 tools/o2n_nsp_upgrade.py --gui
 ## 实时模式原理
 
 - 传统大气层 `.txt` 金手指无法在 Ounce2NX 下直接使用，因为 `dmnt:cht` 看到的 Build ID 与 `main` 基址属于 Ounce2NX 引导器而非游戏本体。
-- `O2NX-Cheats` 在启动时挂载轻量原生 AArch64 事件钩子，并在 `main` 末尾零填充 BSS 页尾发布 4 字节对齐的 RW 控制块（`16B magic` + `"O2N1"` + 槽位数 + 槽位数组）。
-- 唤出侧边栏时，`O2NX-Cheats.ovl` 通过 4 KiB 尾部快扫毫秒级定位控制块，切换开关只写入 4 字节槽位值，全程零每帧轮询开销。
+- `O2N-Cheats` 在启动时挂载轻量原生 AArch64 事件钩子，并在 `main` 末尾零填充 BSS 页尾发布 4 字节对齐的 RW 控制块（`16B magic` + `"O2N1"` + 槽位数 + 槽位数组）。
+- 唤出侧边栏时，`O2N-Cheats.ovl` 通过 4 KiB 尾部快扫毫秒级定位控制块，切换开关只写入 4 字节槽位值，全程零每帧轮询开销。
 - 详细技术实现与控制块协议见 [docs/ARCHITECTURE.zh-CN.md](docs/ARCHITECTURE.zh-CN.md)；新增游戏金手指的快捷制作流程见 [AGENTS.md](AGENTS.md)。
 
 ## 从源码构建
@@ -118,7 +117,7 @@ python3 tools/o2n_nsp_upgrade.py --gui
 
 ```sh
 git clone --depth 1 https://github.com/WerWolv/libtesla external/libtesla
-make ovl      # 生成 build/O2NX-Cheats.ovl
+make ovl      # 生成 build/O2N-Cheats.ovl
 ```
 
 ## 宿主单元测试

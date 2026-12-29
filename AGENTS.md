@@ -1,8 +1,8 @@
-# O2NX-Cheats Development Guidelines
+# O2N-Cheats Development Guidelines
 
 ## Repository Layout
 
-`O2NX-Cheats` is a standalone, multi-game cheat manager for **Ounce2NX** on Nintendo Switch. It builds the Ultrahand / Tesla overlay (O2NX-Cheats.ovl) from one portable C11/C++20 codebase without modifying the Ounce2NX runtime:
+`O2N-Cheats` is a standalone, multi-game cheat manager for **Ounce2NX** on Nintendo Switch. It builds the Ultrahand / Tesla overlay (O2N-Cheats.ovl) from one portable C11/C++20 codebase without modifying the Ounce2NX runtime:
 
 | File / Directory | Purpose |
 | --- | --- |
@@ -10,10 +10,10 @@
 | `cheats_ini.c` / `cheats_ini.h` | Preserves BOM/newlines, edits bounded cheat blocks, checks address conflicts against existing `game.ini` patches/code |
 | `storage.c` / `storage.h` | Discovers `/switch/ounce2nx/games/*/cheats.ini` (and `/switch/ounce2nx/cheats/*.ini`), atomic write with `.o2n-cheats.bak` rollback |
 | `live.c` / `live.h` | Atmosphère `dmnt:cht` IPC client (`65000`/`65002`/`65003`/`65102`/`65103`/`65104`), 4 KiB tail-page fast probe + chunk fallback scan |
-| `overlay.cpp` | Ultrahand / Tesla `.ovl` UI (`O2NX-Cheats.ovl`), live slot toggling + disk patch management, Simplified Chinese shared font |
+| `overlay.cpp` | Ultrahand / Tesla `.ovl` UI (`O2N-Cheats.ovl`), live slot toggling + disk patch management, Simplified Chinese shared font |
 | `test_cheats_ini.c` | Strict C11 host unit tests covering profile parsing, conflict detection, atomic storage, and round-trips |
 | `examples/` | Verified per-game `cheats.ini` examples (no copyrighted binaries or keys) |
-| `Makefile` | Builds `build/O2NX-Cheats.ovl`, and runs `make test` |
+| `Makefile` | Builds `build/O2N-Cheats.ovl`, and runs `make test` |
 
 ## Build & Verification
 
@@ -25,7 +25,7 @@
 - **Switch binaries** (Docker `devkitpro/devkita64:latest` with `WerWolv/libtesla` in `external/libtesla`):
   ```sh
   git clone --depth 1 https://github.com/WerWolv/libtesla external/libtesla
-  make ovl      # build/O2NX-Cheats.ovl
+  make ovl      # build/O2N-Cheats.ovl
   ```
 - **Limits** (`catalog.h`):
   - `O2N_CHEATS_ENTRIES = 24` max entries per game (group closely related cheats into multi-level entries if a game has >24 items).
@@ -52,7 +52,7 @@ When a game already has community `option = <id> off ...` + `patch = @<id> ...` 
 Standard Atmosphère `.txt` cheats (`580F0000 <offset>`, `640F0000 ...`) do **not** work directly under Ounce2NX because `dmnt:cht` sees Ounce2NX's launcher Build ID and `main` base instead of the guest game's `main`.
 1. Verify the guest game's `exefs/main` Build ID matches the `.txt` script's `build <ID>` header (decompress Switch 2 ZBIC NSOs with Ounce2NX's `o2n_zbic.py` if needed).
 2. Translate the script's pointer chain (`*(main + off1) + off2 ...`) into a small AArch64 stub placed in unused `cave` space (or module RX page tail) hooked onto a safe per-frame game function (e.g. next to the renderer/present hook, avoiding conflicts with existing `game.ini` patches).
-3. Gate each cheat behind a `uint32_t` slot in a 4-byte-aligned RW control block (`16B magic + "O2N1" + u32 slot_count + u32 slots[]`) placed in the module's zeroed RW BSS tail so `O2NX-Cheats.ovl` finds it in milliseconds via Pass 1 tail-page probing.
+3. Gate each cheat behind a `uint32_t` slot in a 4-byte-aligned RW control block (`16B magic + "O2N1" + u32 slot_count + u32 slots[]`) placed in the module's zeroed RW BSS tail so `O2N-Cheats.ovl` finds it in milliseconds via Pass 1 tail-page probing.
 
 ### Path C — Reverse-Engineer Live Cheats Directly from `exefs/main` (Best UX & Zero Polling)
 For full in-game live toggling (like Persona 3 Reload):

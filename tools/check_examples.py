@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify O2NX-Cheats example profiles, cave bounds, and Ounce2NX overlap."""
+"""Verify O2N-Cheats example profiles, cave bounds, and Ounce2NX overlap."""
 
 import argparse
 import pathlib
@@ -130,7 +130,7 @@ def main() -> int:
     repo = pathlib.Path(__file__).resolve().parent.parent
     errors: list[str] = []
 
-    zh_ini = repo / "lang" / "O2NX-Cheats" / "zh-Hans.ini"
+    zh_ini = repo / "lang" / "O2N-Cheats" / "zh-Hans.ini"
     if zh_ini.is_file():
         check_text_format(zh_ini, errors)
 

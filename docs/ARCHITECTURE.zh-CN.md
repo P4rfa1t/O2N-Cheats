@@ -1,8 +1,8 @@
-# O2NX-Cheats 架构与实现原理
+# O2N-Cheats 架构与实现原理
 
 [English](ARCHITECTURE.md) | 简体中文
 
-本文档介绍 **O2NX-Cheats** 如何在不修改 Ounce2NX 运行时的前提下，为 Switch 1 上运行的 Switch 2 游戏提供离线 `patches.ini` 补丁管理与**零轮询的游戏内实时开关**。
+本文档介绍 **O2N-Cheats** 如何在不修改 Ounce2NX 运行时的前提下，为 Switch 1 上运行的 Switch 2 游戏提供离线 `patches.ini` 补丁管理与**零轮询的游戏内实时开关**。
 
 ---
 
@@ -13,21 +13,21 @@ EdiZon / Breeze 与标准大气层 `.txt` 脚本在 Ounce2NX 下存在两个根�
 1. **Build ID 不匹配**：大气层 `dmnt:cht` 读取的是进程主 NSO（即 Ounce2NX 引导器 `o2n-game.nso`）的 Build ID，而不是被加载的 Switch 2 游戏 `main`。
 2. **`main` 基址错位**：Ounce2NX 将游戏各模块（`rtld`、`main`、`subsdk*`、`sdk`）映射在自管地址空间中，标准 `.txt` 脚本中的 `main+偏移` 指针链会落到错误地址。
 
-`O2NX-Cheats` 将寻址留在游戏原生 AArch64 钩子内部（天然使用 `ADRP+ADD` 相对 `main` 寻址），并通过一块可被动态扫描定位的轻量 RW 控制块与侧边栏通信。
+`O2N-Cheats` 将寻址留在游戏原生 AArch64 钩子内部（天然使用 `ADRP+ADD` 相对 `main` 寻址），并通过一块可被动态扫描定位的轻量 RW 控制块与侧边栏通信。
 
 ---
 
 ## 2. 四阶段完整工作流
 
 1. **首次存盘（离线 / 区块模式）**：
-   - `O2NX-Cheats` 读取 `/switch/ounce2nx/games/<游戏目录>/cheats.ini`。
+   - `O2N-Cheats` 读取 `/switch/ounce2nx/games/<游戏目录>/cheats.ini`。
    - 将共享启动钩子与所选默认档位写入游戏目录的 `patches.ini`，自动清理旧版区块。
 2. **游戏启动（发布控制块）**：
    - 游戏入口 `nnMain`（`pacibsp` 之后）的初始化桩向 `main` 末尾零填充 BSS 页尾写入默认槽位值，并用 `stlr`（release 存储）原子发布 16 字节专属 `magic`，避免侧边栏读到半成品。
 3. **游戏运行（事件驱动，零轮询）**：
    - 所有钩子仅挂在低频业务逻辑（扣血、扣 SP、经验/金钱结算、消耗道具、遇敌判定等），不挂每帧渲染循环。
    - 触发时通过 `ADRP+ADD` 读取对应 4 字节 `slots[i]`：默认档直接放行，开启档执行改写并做好整数/浮点溢出钳位。
-4. **游戏内实时开关（`O2NX-Cheats.ovl`）**：
+4. **游戏内实时开关（`O2N-Cheats.ovl`）**：
    - 唤出侧边栏后，通过大气层 `dmnt:cht`（`65003 ForceOpenCheatProcess`）附加当前游戏进程。
    - **第一阶段尾部快扫**：只查每个 `Perm_Rw` 映射的最后 4 KiB，毫秒级命中 BSS 页尾控制块；若内存区被内核合并，则自动回退到 256 KiB 分块扫描。
    - 按 `A` 切换档位时，重新校验 PID 与控制块头，仅写入 **4 字节**槽位值并回读确认，无需重启游戏立即生效。
@@ -71,7 +71,7 @@ AArch64 的 `B` / `BL` 指令跳转范围为 `±128 MiB`：
 
 ## 6. Ounce2NX 0.1.8 独立补丁文件
 
-更名为 O2NX-Cheats 后，仍保留 `O2N1` 控制块协议、各配置的 magic、O2N-CHEATS 旧区块标记及 `.o2n-cheats.bak` 备份后缀，以兼容已有安装。
+O2N-Cheats 保留 `O2N1` 控制块协议、各配置的 magic、O2N-CHEATS 旧区块标记及 `.o2n-cheats.bak` 备份后缀，以兼容已有安装。
 
 - 插件优先读取 `patches.ini`。文件缺失时，从游戏或更新目录中找到的第一个旧区块恢复档位。补丁与配置不匹配时需先手动移除。
 - 保存时，插件从包含 `exefs/main` 的最高数字版本更新中读取 NSO0 头部偏移 `0x40` 处的 Build ID。找不到时依次查找 `base/exefs/main` 和 `exefs/main`。插件会核对配置中指定的 `build_id`，并以小写十六进制写入 `module_id = main ...`。

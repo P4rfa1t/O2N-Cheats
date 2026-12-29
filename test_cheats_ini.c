@@ -538,11 +538,11 @@ static void test_language(void)
     const unsigned counts[] = {11, 4, 23};
     O2nCheatProfile profile;
     assert(!strcmp(o2n_text(UI_Status), "Status"));
-    assert(!strcmp(o2n_text(UI_Toggles), "O2NX-Cheats Live Toggles"));
+    assert(!strcmp(o2n_text(UI_Toggles), "O2N-Cheats Live Toggles"));
     for (int zh = 0; zh <= 1; ++zh) {
         if (zh) {
-            assert(o2n_lang_load("lang/O2NX-Cheats/zh-Hans.ini"));
-            assert(!strcmp(o2n_text(UI_Toggles), "O2NX-Cheats 实时开关"));
+            assert(o2n_lang_load("lang/O2N-Cheats/zh-Hans.ini"));
+            assert(!strcmp(o2n_text(UI_Toggles), "O2N-Cheats 实时开关"));
 #define O2N_STRING(key, english_text) assert(strcmp(o2n_text(UI_##key), english_text));
 #include "strings.def"
 #undef O2N_STRING

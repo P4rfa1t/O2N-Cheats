@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-O2NX-Cheats Launcher NSP Upgrader / Wrapper (CLI + GUI)
+O2N-Cheats Launcher NSP Upgrader / Wrapper (CLI + GUI)
 
 Rebuilds a ~2.8 MiB Ounce2NX launcher NSP for large (>128 MiB) titles using a
 newer `o2n-game.nso` (e.g. with RX page-tail patching support), while keeping
@@ -240,7 +240,7 @@ def run_gui() -> None:
     from tkinter import filedialog, messagebox, ttk
 
     root = tk.Tk()
-    root.title("O2NX-Cheats Launcher NSP Upgrader")
+    root.title("O2N-Cheats Launcher NSP Upgrader")
     root.geometry("680x360")
     frm = ttk.Frame(root, padding=14)
     frm.pack(fill="both", expand=True)
