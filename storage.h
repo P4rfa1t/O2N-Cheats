@@ -27,7 +27,7 @@ O2nCheatsResult o2n_cheats_discover(const char *root, O2nCheatCatalog *catalog);
 O2nCheatsResult o2n_cheats_open(const char *root, const char *folder, O2nCheatProfile *profile);
 O2nCheatsResult o2n_cheats_load_sd(const char *root, const char *folder, const O2nCheatProfile *profile,
                                   O2nCheatSelection selection, int *different);
-/* A null selection explicitly removes the saved block. */
+/* A null selection explicitly removes patches.ini and legacy blocks. */
 O2nCheatsResult o2n_cheats_save_sd(const char *root, const char *folder, const O2nCheatProfile *profile,
                                   const O2nCheatSelection selection, int *recovery_needed);
 const char *o2n_cheats_error_text(O2nCheatsResult result);

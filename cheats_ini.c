@@ -11,7 +11,7 @@
 static const char begin_marker[] = "# BEGIN O2N-CHEATS";
 static const char end_marker[] = "# END O2N-CHEATS";
 
-static size_t bom_size(const O2nCheatsIni *ini)
+size_t o2n_cheats_bom_size(const O2nCheatsIni *ini)
 {
     return ini->size >= 3 && memcmp(ini->data, "\xef\xbb\xbf", 3) == 0 ? 3 : 0;
 }
@@ -103,7 +103,7 @@ O2nCheatsResult o2n_cheats_block(const O2nCheatsIni *ini, size_t *start, size_t 
         start == end || memchr(ini->data, '\0', ini->size)) {
         return O2N_CHEATS_INVALID;
     }
-    *start = *end = bom_size(ini);
+    *start = *end = o2n_cheats_bom_size(ini);
     int opened = 0;
     int closed = 0;
     const char *limit = ini->data + ini->size;
@@ -196,7 +196,7 @@ int o2n_cheats_conflict(const O2nCheatsIni *ini, const char *module, unsigned lo
         return 1;
     }
     const char *limit = ini->data + ini->size;
-    for (const char *line = ini->data + bom_size(ini); line < limit;) {
+    for (const char *line = ini->data + o2n_cheats_bom_size(ini); line < limit;) {
         if (start != end && line == ini->data + start) {
             line = ini->data + end;
             continue;

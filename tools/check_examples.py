@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Verify O2N-Cheats example profiles, cave partitioning, and Ounce2NX overlap."""
+"""Verify O2NX-Cheats example profiles, cave bounds, and Ounce2NX overlap."""
 
 import argparse
 import pathlib
 import re
 import sys
 
-CAVE_MIN = 0x2000
+CAVE_MIN = 0x0
 CAVE_MAX = 0x4000
 
 GAME_DIR_MAP = {
@@ -67,50 +67,53 @@ def parse_addresses(text: str):
 def check_example(path: pathlib.Path, errors: list[str]):
     text = check_text_format(path, errors)
     seen = {}
+    totals = {}
     section = None
+    level = None
     for lineno, line in enumerate(text.splitlines(), 1):
         s = line.strip()
-        if not s or s.startswith("#") or s.startswith(";"):
-            continue
         if s.startswith("[") and s.endswith("]"):
             section = s[1:-1]
+            level = None
+            continue
+        if re.match(r"^level\s*=", s):
+            level = s.split("=", 1)[1].strip()
             continue
         m = LINE_RE.match(s)
         if not m:
             continue
-        kind, val = m.group(1), m.group(2)
+        kind, val = m.groups()
         toks = val.split()
         if not toks or "+" not in toks[0]:
             continue
         mod, off_s = toks[0].split("+", 1)
         off = int(off_s, 0)
+        words = []
         if kind == "code":
-            nwords = 0
             for tok in toks[1:]:
-                if tok.startswith("#") or tok.startswith(";"):
+                if tok.startswith(("#", ";")):
                     break
-                addr = off + 4 * nwords
-                if mod == "cave" and not (CAVE_MIN <= addr < CAVE_MAX):
-                    errors.append(
-                        f"{path}:{lineno}: cave+0x{addr:x} outside reserved "
-                        f"cheat range [0x{CAVE_MIN:x}, 0x{CAVE_MAX:x})"
-                    )
-                key = (mod, addr)
-                if key in seen and seen[key][0] != section:
-                    errors.append(
-                        f"{path}:{lineno}: internal overlap on {mod}+0x{addr:x} "
-                        f"between [{seen[key][0]}] and [{section}]"
-                    )
-                seen[key] = (section, lineno)
-                nwords += 1
-        else:
-            key = (mod, off)
-            if key in seen and seen[key][0] != section:
-                errors.append(
-                    f"{path}:{lineno}: internal overlap on {mod}+0x{off:x} "
-                    f"between [{seen[key][0]}] and [{section}]"
-                )
-            seen[key] = (section, lineno)
+                words.append(tok)
+            if mod != "cave" or not 1 <= len(words) <= 16:
+                errors.append(f"{path}:{lineno}: invalid code span")
+        counts = totals.setdefault(section, {}).setdefault(level, [0, 0])
+        counts[0] += kind == "patch"
+        counts[1] += sum(tok.startswith(("b:", "bl:")) for tok in words)
+        for index in range(len(words) if kind == "code" else 1):
+            addr = off + 4 * index
+            if mod == "cave" and not (CAVE_MIN <= addr < CAVE_MAX):
+                errors.append(f"{path}:{lineno}: cave+0x{addr:x} outside [0x0, 0x4000)")
+            key = (mod, addr)
+            # Levels of one entry are mutually exclusive.
+            owners = seen.setdefault(key, {})
+            if any(owner != section for owner in owners) or level in owners.get(section, set()):
+                errors.append(f"{path}:{lineno}: internal overlap on {mod}+0x{addr:x}")
+            owners.setdefault(section, set()).add(level)
+
+    for index, (name, limit) in enumerate((("patch lines", 512), ("code branches", 128))):
+        maximum = sum(max(c[index] for c in levels.values()) for levels in totals.values())
+        if maximum > limit:
+            errors.append(f"{path}: {maximum} {name} exceeds {limit}")
     return parse_addresses(text)
 
 
@@ -127,7 +130,7 @@ def main() -> int:
     repo = pathlib.Path(__file__).resolve().parent.parent
     errors: list[str] = []
 
-    zh_ini = repo / "lang" / "O2N-Cheats" / "zh-Hans.ini"
+    zh_ini = repo / "lang" / "O2NX-Cheats" / "zh-Hans.ini"
     if zh_ini.is_file():
         check_text_format(zh_ini, errors)
 
@@ -143,25 +146,22 @@ def main() -> int:
 
     checked_cross = 0
     for example in examples:
-        cp, cc = check_example(example, errors)
+        cp, _ = check_example(example, errors)
         game_slug = example.parent.name
         if o2n_root is not None and game_slug in GAME_DIR_MAP:
             gdir = o2n_root / "games" / GAME_DIR_MAP[game_slug]
             if gdir.is_dir():
-                gp, gc = set(), set()
+                gp = set()
                 for ini_path in sorted(gdir.rglob("*.ini")):
                     if ini_path.name == "local.ini":
                         continue
-                    tp, tc = parse_addresses(ini_path.read_text(encoding="utf-8"))
+                    tp, _ = parse_addresses(ini_path.read_text(encoding="utf-8-sig"))
                     gp |= tp
-                    gc |= tc
                 for mod, addr in sorted(gp & cp):
+                    if mod == "cave":
+                        continue
                     errors.append(
                         f"{example}: patch conflict with Ounce2NX {gdir.name} at {mod}+0x{addr:x}"
-                    )
-                for mod, addr in sorted(gc & cc):
-                    errors.append(
-                        f"{example}: cave conflict with Ounce2NX {gdir.name} at {mod}+0x{addr:x}"
                     )
                 checked_cross += 1
 

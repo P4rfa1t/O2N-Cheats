@@ -1,8 +1,8 @@
-# O2N-Cheats Architecture & Implementation
+# O2NX-Cheats Architecture & Implementation
 
 English | [简体中文](ARCHITECTURE.zh-CN.md)
 
-This document explains how **O2N-Cheats** provides both offline `game.ini` cheat management and **zero-polling, in-game live toggling** for Switch 2 titles running under **Ounce2NX** on Switch 1.
+This document explains how **O2NX-Cheats** provides both offline `patches.ini` cheat management and **zero-polling, in-game live toggling** for Switch 2 titles running under **Ounce2NX** on Switch 1.
 
 ---
 
@@ -13,7 +13,7 @@ Traditional Switch cheat overlays (EdiZon, Breeze, `dmnt:cht` `.txt` scripts) fa
 1. **Launcher Build ID mismatch**: Atmosphère `dmnt:cht` inspects the process's primary NSO, which is Ounce2NX's launcher (`o2n-game.nso`) rather than the guest game's `main`.
 2. **`main` base offset mismatch**: Ounce2NX maps the guest game's modules (`rtld`, `main`, `subsdk*`, `sdk`) into its own managed address space, so `main+offset` pointers in standard `.txt` cheat scripts resolve to the wrong region.
 
-`O2N-Cheats` solves both problems **without modifying Ounce2NX's runtime** by keeping game-relative addressing inside native AArch64 hooks and exposing a tiny, self-describing RW control block that `O2N-Cheats.ovl` discovers dynamically.
+`O2NX-Cheats` solves both problems **without modifying Ounce2NX's runtime** by keeping game-relative addressing inside native AArch64 hooks and exposing a tiny, self-describing RW control block that `O2NX-Cheats.ovl` discovers dynamically.
 
 ---
 
@@ -21,15 +21,15 @@ Traditional Switch cheat overlays (EdiZon, Breeze, `dmnt:cht` `.txt` scripts) fa
 
 ```text
 +-----------------------------------------------------------------------+
-| 1. Offline / First-Time Save (O2N-Cheats.ovl or O2N-Cheats.nro)       |
+| 1. Offline / First-Time Save (O2NX-Cheats.ovl)                          |
 |    Reads /switch/ounce2nx/games/<game>/cheats.ini                     |
-|    Writes # BEGIN O2N-CHEATS ... # END O2N-CHEATS into game.ini       |
-|    and updates/*/game.ini (with conflict check + atomic rollback)     |
+|    Writes patches.ini beside game.ini and removes legacy blocks      |
+|    from base and updates (with conflict checks and atomic rollback)   |
 +-----------------------------------+-----------------------------------+
                                     |
                                     v
 +-----------------------------------------------------------------------+
-| 2. Game Boot (Ounce2NX applies game.ini patches)                      |
+| 2. Game Boot (Ounce2NX applies patches.ini patches)                      |
 |    - Shared event hooks patched into guest `main`                     |
 |    - `nnMain` init stub writes 136B+ RW control block in BSS tail:    |
 |        [0x00..0x0F] 16-byte unique ASCII magic (zero-padded)          |
@@ -50,7 +50,7 @@ Traditional Switch cheat overlays (EdiZon, Breeze, `dmnt:cht` `.txt` scripts) fa
                                     |
                                     v
 +-----------------------------------------------------------------------+
-| 4. Live Toggling (O2N-Cheats.ovl via Atmosphère `dmnt:cht`)           |
+| 4. Live Toggling (O2NX-Cheats.ovl via Atmosphère `dmnt:cht`)           |
 |    - ForceOpenCheatProcess (IPC 65003) + GetCheatProcessMetadata      |
 |    - Pass 1 fast probe: scans only the last 4 KiB of each Perm_Rw map |
 |      -> locates the BSS-tail control block in milliseconds            |
@@ -65,8 +65,8 @@ Traditional Switch cheat overlays (EdiZon, Breeze, `dmnt:cht` `.txt` scripts) fa
 
 AArch64 `B` / `BL` instructions have a `±128 MiB` range:
 
-- **Small / medium titles (`main` `.text` < ~100 MiB)**: Stubs are placed in Ounce2NX's standard `cave+...` area (`code = cave+...` / `b:cave+...`). This works on **every** version of Ounce2NX with no NSP changes.
-- **Very large titles (`main` > 128 MiB, e.g. Unreal Engine 4 games)**: `cave` is mapped after `sdk`, exceeding `±128 MiB` from hooks in `main`. Stubs are instead placed in `main`'s unused zero-filled RX page tail `[text_size, min(rodata_off, align_up(text_size, 0x1000)))`, which requires an Ounce2NX runtime build that permits zero-word `patch =` writes in the RX page tail.
+- **Small / medium titles (`main` `.text` < ~100 MiB)**: Stubs are placed in Ounce2NX's standard `cave+...` area (`code = cave+...` / `b:cave+...`). Stock Ounce2NX 0.1.8+ supports nearby cave placement with no NSP changes.
+- **Very large titles (`main` > 128 MiB, e.g. Unreal Engine 4 games)**: Persona 3 Reload uses `main`'s unused zero-filled RX page tail `[text_size, min(rodata_off, align_up(text_size, 0x1000)))`. Stock Ounce2NX 0.1.8+ permits zero-word `patch =` writes in that tail and also supports nearby cave placement within branch reach. The bundled profile works with the stock NSP. The launcher NSP upgrader is only needed for older Ounce2NX builds (< 0.1.8).
 
 ---
 
@@ -77,7 +77,7 @@ AArch64 `B` / `BL` instructions have a `±128 MiB` range:
 | `0x00` | 16 B | `magic` | 8–15 ASCII chars (`[A-Za-z0-9_-]`), zero-padded. Unique per game profile. |
 | `0x10` | 4 B | `version` | ASCII `"O2N1"` |
 | `0x14` | 4 B | `slot_count` | Little-endian `uint32_t` (`1..64`) |
-| `0x18` | `4 * N` B | `slots[]` | Little-endian `uint32_t` array read by game hooks and written by `O2N-Cheats.ovl` |
+| `0x18` | `4 * N` B | `slots[]` | Little-endian `uint32_t` array read by game hooks and written by `O2NX-Cheats.ovl` |
 
 **Invariants**:
 - Must be 4-byte aligned and reside completely inside a single `Perm_Rw` mapping.
@@ -88,7 +88,7 @@ AArch64 `B` / `BL` instructions have a `±128 MiB` range:
 
 ## 5. `dmnt:cht` Live Client (`live.c`)
 
-`O2N-Cheats.ovl` uses Atmosphère's public `dmnt:cht` IPC commands directly:
+`O2NX-Cheats.ovl` uses Atmosphère's public `dmnt:cht` IPC commands directly:
 
 | Command ID | Name | Role |
 | --- | --- | --- |
@@ -103,8 +103,13 @@ Before writing, `o2n_cheats_live_write()` re-verifies the PID and control block 
 
 ---
 
-## 6. Safe `game.ini` Editing (`cheats_ini.c` & `storage.c`)
+## 6. Standalone patches on Ounce2NX 0.1.8
 
-- Only the region between `# BEGIN O2N-CHEATS` and `# END O2N-CHEATS` is modified; all other bytes, UTF-8 BOM, and line endings are preserved.
-- Before saving, `o2n_cheats_conflict()` checks every `patch =` / `code =` word against existing `game.ini` patches (including `@option`-gated patches) and refuses to overwrite conflicting addresses.
-- Both base `game.ini` and all `updates/*/game.ini` files are updated via temporary files + `fsync` + atomic replace with `.o2n-cheats.bak` rollback recovery if interrupted.
+The O2NX-Cheats rename retains the `O2N1` control-block version, profile magic strings, O2N-CHEATS legacy markers, and `.o2n-cheats.bak` suffix for compatibility with existing installations.
+
+- The overlay reads `patches.ini` first. If it is missing, the first legacy block in the base or update configurations supplies the selection. A stale file requires explicit removal.
+- Saving reads the NSO0 Build ID at offset `0x40` from the highest numeric update containing `exefs/main`, then falls back to `base/exefs/main` and `exefs/main`. The overlay verifies an explicit `build_id` and writes `module_id = main ...` in lowercase hex.
+- The formatter emits standalone startup and entry comments followed by their patch lines. The last line is `end`. Limits are 512 patches, 128 code branches, 16 words per code line and 256 KiB per file.
+- The independent cave spans `cave+0x0` through `cave+0x3fff`. All selected words are checked for internal overlap. Module writes are also checked against base and update `game.ini` files, including option-bound patches.
+- Saving and removing strip only marked legacy blocks, preserving other bytes and line endings. The overlay stages changes with temporary files and `fsync`, then publishes `patches.ini` last. A failed publish triggers rollback of legacy edits. The `.o2n-cheats.bak` fallback supports recovery on SD drivers that reject replacement by rename.
+- Turning every level off deletes `patches.ini` for profiles without startup hooks. **Remove Patches** also removes shared hooks.

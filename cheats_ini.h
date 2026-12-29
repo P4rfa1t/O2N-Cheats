@@ -16,6 +16,9 @@ typedef struct {
     size_t size;
 } O2nCheatsIni;
 
+/* Offset of the first byte after an optional UTF-8 BOM. */
+size_t o2n_cheats_bom_size(const O2nCheatsIni *ini);
+
 /* Returned buffers are owned by the caller. On failure, outputs are empty. */
 O2nCheatsResult o2n_cheats_read(const char *path, O2nCheatsIni *out);
 O2nCheatsResult o2n_cheats_block(const O2nCheatsIni *ini, size_t *start, size_t *end);

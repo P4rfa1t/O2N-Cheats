@@ -8,7 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { PROFILE_LIMIT = 128 * 1024, LINE_LIMIT = 1024 };
+enum { PROFILE_LIMIT = 128 * 1024, LINE_LIMIT = 1024, PATCH_FILE_LIMIT = 256 * 1024 };
 static const char entry_marker[] = "# O2N-CHEATS entry ";
 static const char startup_marker[] = "# O2N-CHEATS startup\n";
 static O2nCheatsDetail last_detail;
@@ -54,18 +54,18 @@ static int number(const char *value, uint32_t *out)
     return 1;
 }
 
-static int build_id(O2nCheatProfile *profile, const char *value)
+static int decode_build(unsigned char build[32], const char *value)
 {
     size_t n = strlen(value);
-    if (profile->has_build_id || (n != 32 && n != 64) ||
+    if ((n != 32 && n != 64) ||
         value[strspn(value, "0123456789abcdefABCDEF")]) {
         return 0;
     }
+    memset(build, 0, 32);
     for (size_t i = 0; i < n / 2; ++i) {
         char pair[] = {value[2 * i], value[2 * i + 1], 0};
-        profile->build_id[i] = (unsigned char)strtoul(pair, NULL, 16);
+        build[i] = (unsigned char)strtoul(pair, NULL, 16);
     }
-    profile->has_build_id = 1;
     return 1;
 }
 
@@ -137,7 +137,7 @@ static const char *instruction(const char *value)
     return hex_word(value, &word);
 }
 
-static int span(const char *value, int code, char module[16], uint32_t *offset, unsigned *words)
+static int span(const char *value, int code, char module[16], uint32_t *offset, unsigned *words, unsigned *branches)
 {
     const char *tail = site(value, module, offset);
     if (!tail) {
@@ -154,6 +154,9 @@ static int span(const char *value, int code, char module[16], uint32_t *offset, 
     }
     *words = 0;
     while (*(tail += strspn(tail, " \t"))) {
+        if (branches && (!strncmp(tail, "b:", 2) || !strncmp(tail, "bl:", 3))) {
+            ++*branches;
+        }
         tail = instruction(tail);
         if (!tail || ++*words > 16) {
             return 0;
@@ -167,7 +170,7 @@ static O2nCheatsResult append_line(char **lines, const char *key, const char *va
     char module[16];
     uint32_t offset;
     unsigned words;
-    if (!span(value, !strcmp(key, "code"), module, &offset, &words)) {
+    if (!span(value, !strcmp(key, "code"), module, &offset, &words, NULL)) {
         return O2N_CHEATS_INVALID;
     }
     size_t used = *lines ? strlen(*lines) : 0;
@@ -287,7 +290,8 @@ static O2nCheatsResult parse(const O2nCheatsIni *ini, O2nCheatProfile *profile)
                 ok = identifier(value) && strlen(value) >= 8 &&
                      label(profile->magic, sizeof(profile->magic), value);
             } else if (!strcmp(key, "build_id")) {
-                ok = build_id(profile, value);
+                ok = !profile->has_build_id && decode_build(profile->build_id, value);
+                profile->has_build_id = ok;
             } else if (!strcmp(key, "patch")) {
                 O2nCheatsResult result = append_line(&profile->startup, key, value);
                 if (result != O2N_CHEATS_OK) {
@@ -427,6 +431,36 @@ static int match_marked_block(const O2nCheatProfile *profile, const char *first,
     return 1;
 }
 
+static O2nCheatsResult load_body(const O2nCheatProfile *profile, const char *first,
+                                 const char *last, O2nCheatSelection selection, int legacy)
+{
+    O2nCheatSelection found = {0};
+    if (profile->startup) {
+        const char *body = match_body(startup_marker, first, last);
+        const char *entries = match_body(profile->startup, body, last);
+        if (body == first || entries == body || !match_marked_block(profile, entries, last, found)) {
+            set_detail(O2N_CHEATS_DETAIL_STALE_BLOCK, NULL);
+            return O2N_CHEATS_CONFLICT;
+        }
+    } else if (!legacy || is_entry_marker(first, last)) {
+        if (!match_marked_block(profile, first, last, found)) {
+            set_detail(O2N_CHEATS_DETAIL_STALE_BLOCK, NULL);
+            return O2N_CHEATS_CONFLICT;
+        }
+    } else {
+        /* Legacy blocks contain only patch and code lines. */
+        for (unsigned i = 0; i < profile->count && first < last; ++i) {
+            first = match_levels(&profile->entries[i], first, last, &found[i]);
+        }
+        if (first != last) {
+            set_detail(O2N_CHEATS_DETAIL_STALE_BLOCK, NULL);
+            return O2N_CHEATS_CONFLICT;
+        }
+    }
+    memcpy(selection, found, sizeof(found));
+    return O2N_CHEATS_OK;
+}
+
 O2nCheatsResult o2n_cheats_load_block(const O2nCheatProfile *profile, const O2nCheatsIni *ini,
                                      O2nCheatSelection selection)
 {
@@ -453,34 +487,17 @@ O2nCheatsResult o2n_cheats_load_block(const O2nCheatProfile *profile, const O2nC
     while (last > first && last[-1] != '\n') {
         --last;
     }
-    O2nCheatSelection found = {0};
-    if (profile->startup) {
-        const char *body = match_body(startup_marker, first, last);
-        const char *entries = match_body(profile->startup, body, last);
-        if (body == first || entries == body || !match_marked_block(profile, entries, last, found)) {
-            set_detail(O2N_CHEATS_DETAIL_STALE_BLOCK, NULL);
-            return O2N_CHEATS_CONFLICT;
-        }
-    } else if (is_entry_marker(first, last)) {
-        if (!match_marked_block(profile, first, last, found)) {
-            set_detail(O2N_CHEATS_DETAIL_STALE_BLOCK, NULL);
-            return O2N_CHEATS_CONFLICT;
-        }
-    } else {
-        /* Legacy blocks contain only patch and code lines. */
-        for (unsigned i = 0; i < profile->count && first < last; ++i) {
-            first = match_levels(&profile->entries[i], first, last, &found[i]);
-        }
-        if (first != last) {
-            set_detail(O2N_CHEATS_DETAIL_STALE_BLOCK, NULL);
-            return O2N_CHEATS_CONFLICT;
-        }
-    }
-    memcpy(selection, found, sizeof(found));
-    return O2N_CHEATS_OK;
+    return load_body(profile, first, last, selection, 1);
 }
 
-static O2nCheatsResult copy_patches(const O2nCheatsIni *ini, char *body, size_t *used,
+typedef struct {
+    const O2nCheatsIni *const *configs;
+    unsigned count;
+    int standalone;
+    unsigned patches, branches;
+} PatchChecks;
+
+static O2nCheatsResult copy_patches(PatchChecks *checks, char *body, size_t *used,
                                    const char *line)
 {
     while (*line) {
@@ -499,15 +516,29 @@ static O2nCheatsResult copy_patches(const O2nCheatsIni *ini, char *body, size_t 
         }
         memcpy(value, line + prefix, n - prefix);
         value[n - prefix] = '\0';
-        if (!span(value, code, module, &offset, &words)) {
+        if (!span(value, code, module, &offset, &words, &checks->branches)) {
+            return O2N_CHEATS_INVALID;
+        }
+        if (!code) {
+            ++checks->patches;
+        }
+        if (checks->standalone && (checks->patches > 512 || checks->branches > 128 ||
+                                   (!code && !strcmp(module, "cave")))) {
             return O2N_CHEATS_INVALID;
         }
         O2nCheatsIni prior = {body, *used};
         for (unsigned j = 0; j < words; ++j) {
             unsigned long address = offset + 4u * j;
-            if (o2n_cheats_conflict(ini, module, address) ||
-                o2n_cheats_conflict(&prior, module, address)) {
+            if (o2n_cheats_conflict(&prior, module, address)) {
                 return O2N_CHEATS_CONFLICT;
+            }
+            if (checks->standalone && !strcmp(module, "cave")) {
+                continue;
+            }
+            for (unsigned i = 0; i < checks->count; ++i) {
+                if (o2n_cheats_conflict(checks->configs[i], module, address)) {
+                    return O2N_CHEATS_CONFLICT;
+                }
             }
         }
         memcpy(body + *used, line, n + 1);
@@ -518,22 +549,10 @@ static O2nCheatsResult copy_patches(const O2nCheatsIni *ini, char *body, size_t 
     return O2N_CHEATS_OK;
 }
 
-O2nCheatsResult o2n_cheats_set_block(const O2nCheatProfile *profile, const O2nCheatSelection selection,
-                                    const O2nCheatsIni *ini, O2nCheatsIni *out)
+static O2nCheatsResult render_body(const O2nCheatProfile *profile, const O2nCheatSelection selection,
+                                  PatchChecks *checks, O2nCheatsIni *out)
 {
-    o2n_cheats_clear_detail();
-    if (!profile || !out || ini == out) {
-        return O2N_CHEATS_INVALID;
-    }
-    if (!selection) {
-        return o2n_cheats_edit(ini, "", out);
-    }
-    *out = (O2nCheatsIni){0};
-    size_t start, end;
-    O2nCheatsResult result = o2n_cheats_block(ini, &start, &end);
-    if (result != O2N_CHEATS_OK) {
-        return result;
-    }
+    O2nCheatsResult result = O2N_CHEATS_OK;
     size_t capacity = 1;
     if (profile->startup) {
         capacity += sizeof(startup_marker) - 1 + strlen(profile->startup);
@@ -557,7 +576,7 @@ O2nCheatsResult o2n_cheats_set_block(const O2nCheatProfile *profile, const O2nCh
     if (profile->startup) {
         used = sizeof(startup_marker) - 1;
         memcpy(body, startup_marker, used + 1);
-        result = copy_patches(ini, body, &used, profile->startup);
+        result = copy_patches(checks, body, &used, profile->startup);
         if (result == O2N_CHEATS_CONFLICT) {
             set_detail(O2N_CHEATS_DETAIL_STARTUP_CONFLICT, NULL);
         }
@@ -575,16 +594,158 @@ O2nCheatsResult o2n_cheats_set_block(const O2nCheatProfile *profile, const O2nCh
         used += id_size;
         body[used++] = '\n';
         body[used] = '\0';
-        result = copy_patches(ini, body, &used, profile->entries[i].levels[selection[i]].body);
+        result = copy_patches(checks, body, &used, profile->entries[i].levels[selection[i]].body);
         if (result == O2N_CHEATS_CONFLICT) {
             set_detail(O2N_CHEATS_DETAIL_ENTRY_CONFLICT, profile->entries[i].name);
         }
     }
     if (result == O2N_CHEATS_OK) {
-        result = o2n_cheats_edit(ini, body, out);
+        *out = (O2nCheatsIni){body, used};
+    } else {
+        free(body);
     }
-    free(body);
     return result;
+}
+
+O2nCheatsResult o2n_cheats_set_block(const O2nCheatProfile *profile, const O2nCheatSelection selection,
+                                    const O2nCheatsIni *ini, O2nCheatsIni *out)
+{
+    o2n_cheats_clear_detail();
+    if (!profile || !out || ini == out) {
+        return O2N_CHEATS_INVALID;
+    }
+    if (!selection) {
+        return o2n_cheats_edit(ini, "", out);
+    }
+    *out = (O2nCheatsIni){0};
+    size_t start, end;
+    O2nCheatsResult result = o2n_cheats_block(ini, &start, &end);
+    if (result != O2N_CHEATS_OK) {
+        return result;
+    }
+    PatchChecks checks = {&ini, 1, 0, 0, 0};
+    O2nCheatsIni body;
+    result = render_body(profile, selection, &checks, &body);
+    if (result == O2N_CHEATS_OK) {
+        result = o2n_cheats_edit(ini, body.data, out);
+        free(body.data);
+    }
+    return result;
+}
+
+static const char patch_header[] = "# BEGIN O2N-CHEATS\nmodule_id = main ";
+static const char patch_footer[] = "# END O2N-CHEATS\nend";
+
+O2nCheatsResult o2n_cheats_format_patches(const O2nCheatProfile *profile,
+                                        const O2nCheatSelection selection,
+                                        const unsigned char build[32],
+                                        const O2nCheatsIni *const configs[], unsigned count,
+                                        O2nCheatsIni *out)
+{
+    o2n_cheats_clear_detail();
+    if (!out) {
+        return O2N_CHEATS_INVALID;
+    }
+    *out = (O2nCheatsIni){0};
+    if (!profile || !selection || !build || (count && !configs) ||
+        (profile->has_build_id && memcmp(build, profile->build_id, 32))) {
+        return O2N_CHEATS_INVALID;
+    }
+    PatchChecks checks = {configs, count, 1, 0, 0};
+    O2nCheatsIni body;
+    O2nCheatsResult result = render_body(profile, selection, &checks, &body);
+    if (result != O2N_CHEATS_OK) {
+        return result;
+    }
+    static const unsigned char zeros[16];
+    unsigned bytes = memcmp(build + 16, zeros, 16) ? 32 : 16;
+    size_t size = sizeof(patch_header) - 1 + 2 * bytes + 1 + body.size + sizeof(patch_footer);
+    if (!body.size || size > PATCH_FILE_LIMIT) {
+        free(body.data);
+        return O2N_CHEATS_INVALID;
+    }
+    char *data = malloc(size + 1);
+    if (!data) {
+        free(body.data);
+        return O2N_CHEATS_NO_MEMORY;
+    }
+    memcpy(data, patch_header, sizeof(patch_header) - 1);
+    char *tail = data + sizeof(patch_header) - 1;
+    for (unsigned i = 0; i < bytes; ++i) {
+        static const char hex[] = "0123456789abcdef";
+        *tail++ = hex[build[i] >> 4];
+        *tail++ = hex[build[i] & 15];
+    }
+    *tail++ = '\n';
+    memcpy(tail, body.data, body.size);
+    memcpy(tail + body.size, patch_footer, sizeof(patch_footer) - 1);
+    data[size - 1] = '\n';
+    data[size] = 0;
+    free(body.data);
+    *out = (O2nCheatsIni){data, size};
+    return O2N_CHEATS_OK;
+}
+
+static int match_patches(const O2nCheatProfile *profile, const O2nCheatsIni *ini,
+                         O2nCheatSelection selection)
+{
+    if (!ini->data || !ini->size || ini->size > PATCH_FILE_LIMIT ||
+        memchr(ini->data, 0, ini->size)) {
+        return 0;
+    }
+    const char *first = ini->data + o2n_cheats_bom_size(ini);
+    const char *last = ini->data + ini->size;
+    const char *id = match_body(patch_header, first, last);
+    const char *nl = memchr(id, '\n', (size_t)(last - id));
+    if (id == first || !nl) {
+        return 0;
+    }
+    size_t length = (size_t)(nl - id);
+    if (length && nl[-1] == '\r') {
+        --length;
+    }
+    char value[65];
+    unsigned char build[32];
+    if (length >= sizeof(value)) {
+        return 0;
+    }
+    memcpy(value, id, length);
+    value[length] = 0;
+    if (value[strspn(value, "0123456789abcdef")] || !decode_build(build, value) ||
+        (profile->has_build_id && memcmp(profile->build_id, build, 32))) {
+        return 0;
+    }
+    first = nl + 1;
+    if (last[-1] == '\n') {
+        --last;
+        if (last > first && last[-1] == '\r') {
+            --last;
+        }
+    }
+    if (last - first < 4 || memcmp(last - 4, "\nend", 4)) {
+        return 0;
+    }
+    const char *footer = last - 4;
+    while (footer > first && footer[-1] != '\n') {
+        --footer;
+    }
+    return footer > first && match_body(patch_footer, footer, last) == last &&
+           load_body(profile, first, footer, selection, 0) == O2N_CHEATS_OK;
+}
+
+O2nCheatsResult o2n_cheats_load_patches(const O2nCheatProfile *profile, const O2nCheatsIni *ini,
+                                      O2nCheatSelection selection)
+{
+    o2n_cheats_clear_detail();
+    if (!profile || !ini || !selection) {
+        return O2N_CHEATS_INVALID;
+    }
+    memset(selection, 0, sizeof(O2nCheatSelection));
+    if (!match_patches(profile, ini, selection)) {
+        set_detail(O2N_CHEATS_DETAIL_STALE_BLOCK, NULL);
+        return O2N_CHEATS_CONFLICT;
+    }
+    return O2N_CHEATS_OK;
 }
 
 size_t o2n_cheats_match_control(const O2nCheatProfile *profile, const void *data, size_t size)

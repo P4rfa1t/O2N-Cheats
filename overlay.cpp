@@ -116,7 +116,7 @@ protected:
 
     Element *frame(const char *subtitle, List *list) const
     {
-        auto *result = new OverlayFrame(opened == O2N_CHEATS_OK ? profile.name : "O2N-Cheats",
+        auto *result = new OverlayFrame(opened == O2N_CHEATS_OK ? profile.name : "O2NX-Cheats",
                                         subtitle);
         result->setContent(list);
         return result;
@@ -249,7 +249,7 @@ public:
                                o2n_cheats_error_text(opened));
         list->addItem(status);
         if (opened != O2N_CHEATS_OK) {
-            return frame("O2N-Cheats", list);
+            return frame("O2NX-Cheats", list);
         }
         auto *disk = new ListItem(o2n_text(UI_Boot));
         disk->setClickListener([this](u64 keys) {
@@ -399,7 +399,7 @@ class GamesPage final : public tsl::Gui {
 public:
     Element *createUI() override
     {
-        auto *frame = new OverlayFrame("O2N-Cheats", o2n_text(UI_Games));
+        auto *frame = new OverlayFrame("O2NX-Cheats", o2n_text(UI_Games));
         auto *list = new List();
         auto catalog = std::make_unique<O2nCheatCatalog>();
         O2nCheatsResult result = o2n_cheats_discover(O2N_CHEATS_SD, catalog.get());
@@ -455,7 +455,9 @@ public:
                 R_SUCCEEDED(setMakeLanguage(code, &language)) &&
                 (language == SetLanguage_ZHCN || language == SetLanguage_ZHHANS ||
                  language == SetLanguage_ZHTW || language == SetLanguage_ZHHANT)) {
-                o2n_lang_load("sdmc:/switch/.overlays/lang/O2N-Cheats/zh-Hans.ini");
+                if (!o2n_lang_load("sdmc:/switch/.overlays/lang/O2NX-Cheats/zh-Hans.ini")) {
+                    o2n_lang_load("sdmc:/switch/.overlays/lang/O2N-Cheats/zh-Hans.ini");
+                }
             }
             setExit();
         }

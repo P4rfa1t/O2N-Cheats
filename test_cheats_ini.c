@@ -244,6 +244,119 @@ static void write_file(const char *path, const char *data)
     assert(file && fputs(data, file) >= 0 && fclose(file) == 0);
 }
 
+static void test_patches(void)
+{
+    O2nCheatsIni source = INI("game = Test\npatch = main+0x4 0x1 0x2\n"
+                              "[x]\nname = Jump\nlevels = Off / On\nlevel = 1\n"
+                              "code = cave+0x0 0x1\npatch = main+0x8 0x1 b:cave+0x0\n");
+    O2nCheatProfile profile;
+    assert(o2n_cheats_parse(&source, &profile) == O2N_CHEATS_OK);
+    unsigned char build[32] = {0xab};
+    O2nCheatSelection selection = {1}, loaded;
+    O2nCheatsIni game = INI("code = cave+0x0 0x2\n");
+    const O2nCheatsIni *configs[] = {&game};
+    O2nCheatsIni out;
+    assert(o2n_cheats_format_patches(&profile, selection, build, configs, 1, &out) == O2N_CHEATS_OK);
+    assert(!strcmp(out.data, "# BEGIN O2N-CHEATS\nmodule_id = main ab000000000000000000000000000000\n"
+                             "# O2N-CHEATS startup\npatch = main+0x4 0x1 0x2\n"
+                             "# O2N-CHEATS entry x\ncode = cave+0x0 0x1\npatch = main+0x8 0x1 b:cave+0x0\n"
+                             "# END O2N-CHEATS\nend\n"));
+    assert(o2n_cheats_load_patches(&profile, &out, loaded) == O2N_CHEATS_OK && loaded[0] == 1);
+    O2nCheatsIni crlf = INI("\xef\xbb\xbf# BEGIN O2N-CHEATS\r\n"
+                            "module_id = main ab000000000000000000000000000000\r\n"
+                            "# O2N-CHEATS startup\r\npatch = main+0x4 0x1 0x2\r\n"
+                            "# O2N-CHEATS entry x\r\ncode = cave+0x0 0x1\r\npatch = main+0x8 0x1 b:cave+0x0\r\n"
+                            "# END O2N-CHEATS\r\nend");
+    assert(o2n_cheats_load_patches(&profile, &crlf, loaded) == O2N_CHEATS_OK && loaded[0] == 1);
+    crlf.size -= 3;
+    assert(o2n_cheats_load_patches(&profile, &crlf, loaded) == O2N_CHEATS_CONFLICT);
+    assert(o2n_cheats_last_detail()->kind == O2N_CHEATS_DETAIL_STALE_BLOCK);
+    profile.has_build_id = 1;
+    assert(o2n_cheats_load_patches(&profile, &out, loaded) == O2N_CHEATS_CONFLICT);
+    profile.has_build_id = 0;
+    free(out.data);
+
+    game = INI("patch = main+0x8 0x1 0x2\n");
+    assert(o2n_cheats_format_patches(&profile, selection, build, configs, 1, &out) == O2N_CHEATS_CONFLICT);
+    assert(o2n_cheats_last_detail()->kind == O2N_CHEATS_DETAIL_ENTRY_CONFLICT);
+    assert(!strcmp(o2n_cheats_last_detail()->entry, "Jump"));
+    o2n_cheats_free_profile(&profile);
+
+    source = INI("game = Test\npatch = main+0x8 0x1 0x2\n"
+                 "[x]\nname = X\nlevels = Off / On\nlevel = 1\ncode = cave+0x0 0x1\ncode = cave+0x0 0x2\n");
+    assert(o2n_cheats_parse(&source, &profile) == O2N_CHEATS_OK);
+    assert(o2n_cheats_format_patches(&profile, selection, build, configs, 1, &out) == O2N_CHEATS_CONFLICT);
+    assert(o2n_cheats_last_detail()->kind == O2N_CHEATS_DETAIL_STARTUP_CONFLICT);
+    assert(o2n_cheats_format_patches(&profile, selection, build, NULL, 0, &out) == O2N_CHEATS_CONFLICT);
+    assert(o2n_cheats_last_detail()->kind == O2N_CHEATS_DETAIL_ENTRY_CONFLICT);
+    o2n_cheats_free_profile(&profile);
+}
+
+static void test_example_patches(void)
+{
+    const char *paths[] = {persona_path, "examples/fire-emblem-fortune-s-weave/cheats.ini",
+                           "examples/donkey-kong-bananza/cheats.ini"};
+    for (unsigned i = 0; i < sizeof(paths) / sizeof(paths[0]); ++i) {
+        O2nCheatsIni source, out;
+        O2nCheatProfile profile;
+        O2nCheatSelection selected = {0}, loaded;
+        assert(o2n_cheats_read(paths[i], &source) == O2N_CHEATS_OK);
+        assert(o2n_cheats_parse(&source, &profile) == O2N_CHEATS_OK);
+        free(source.data);
+        for (unsigned j = 0; j < profile.count; ++j) {
+            selected[j] = (unsigned char)(profile.entries[j].count - 1);
+        }
+        assert(o2n_cheats_format_patches(&profile, selected, profile.build_id, NULL, 0, &out) ==
+               O2N_CHEATS_OK);
+        assert(o2n_cheats_load_patches(&profile, &out, loaded) == O2N_CHEATS_OK);
+        assert(!memcmp(selected, loaded, sizeof(loaded)));
+        free(out.data);
+        o2n_cheats_free_profile(&profile);
+    }
+}
+
+static void test_patch_limits(void)
+{
+    O2nCheatProfile profile = {0};
+    O2nCheatSelection selection = {0};
+    unsigned char build[32] = {0};
+    build[31] = 0xff;
+    O2nCheatsIni out;
+    profile.startup = malloc(65536);
+    assert(profile.startup);
+    for (unsigned code = 0; code <= 1; ++code) {
+        unsigned limit = code ? 128 : 512;
+        char *tail = profile.startup;
+        for (unsigned i = 0; i <= limit; i += code ? 2 : 1) {
+            if (i == limit) {
+                assert(o2n_cheats_format_patches(&profile, selection, build, NULL, 0, &out) == O2N_CHEATS_OK);
+                assert(strstr(out.data, "00000000000000ff\n"));
+                free(out.data);
+            }
+            if (code) {
+                const char *line = i == limit ? "code = cave+0x%x b:main+0x0\n" :
+                                                "code = cave+0x%x b:main+0x0 bl:main+0x4\n";
+                tail += sprintf(tail, line, i * 4);
+            } else {
+                tail += sprintf(tail, "patch = main+0x%x 0x1 0x2\n", i * 4);
+            }
+        }
+        assert(o2n_cheats_format_patches(&profile, selection, build, NULL, 0, &out) == O2N_CHEATS_INVALID);
+    }
+    /* Long notes exceed the byte limit before reaching 512 patches. */
+    free(profile.startup);
+    profile.startup = malloc(300000);
+    assert(profile.startup);
+    char *tail = profile.startup;
+    for (unsigned i = 0; i < 300; ++i) {
+        tail += sprintf(tail, "patch = main+0x%x 0x1 0x2 %0900u\n", i * 4, i);
+    }
+    assert(o2n_cheats_format_patches(&profile, selection, build, NULL, 0, &out) == O2N_CHEATS_INVALID);
+    strcpy(profile.startup, "code = cave+0x3ffc 0x1 0x2\n");
+    assert(o2n_cheats_format_patches(&profile, selection, build, NULL, 0, &out) == O2N_CHEATS_INVALID);
+    o2n_cheats_free_profile(&profile);
+}
+
 static void test_storage(void)
 {
     char root[] = ".build/card-XXXXXX";
@@ -284,40 +397,103 @@ static void test_storage(void)
     assert(remove(path) == 0);
     O2nCheatProfile profile;
     assert(o2n_cheats_open(root, "../escape", &profile) == O2N_CHEATS_INVALID);
+    assert(o2n_cheats_open(root, "alpha", &profile) == O2N_CHEATS_OK);
+    O2nCheatSelection empty;
+    int migrated;
+    assert(o2n_cheats_load_sd(root, "alpha", &profile, empty, &migrated) == O2N_CHEATS_OK);
+    assert(!migrated && !empty[0]);
+    o2n_cheats_free_profile(&profile);
     assert(o2n_cheats_open(root, "beta", &profile) == O2N_CHEATS_OK);
+    /* Synthetic profile without build_id exercises automatic NSO Build ID extraction. */
+    assert(!profile.has_build_id);
     O2nCheatSelection selection = {1, 1}, loaded;
     int recovery, different;
-    assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_CONFLICT);
-    assert(o2n_cheats_last_detail()->kind == O2N_CHEATS_DETAIL_ENTRY_CONFLICT &&
-           !strcmp(o2n_cheats_last_detail()->entry, "跳跃"));
-    assert(!recovery);
     assert(o2n_cheats_load_sd(root, "beta", &profile, loaded, &different) == O2N_CHEATS_OK);
     assert(!loaded[0] && !loaded[1] && !different);
-    selection[1] = 0;
+    assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_IO);
+    char patches[256], backup[300];
+    snprintf(patches, sizeof(patches), "%s/games/beta/patches.ini", root);
+    snprintf(backup, sizeof(backup), "%s.o2n-cheats.bak", patches);
     char nso_path[256];
     snprintf(nso_path, sizeof(nso_path), "%s/games/beta/exefs/main", root);
     unsigned char header[0x100] = {'N', 'S', 'O', '0'};
     header[0x40] = 0x11;
     FILE *nso = fopen(nso_path, "wb");
     assert(nso && fwrite(header, 1, sizeof(header), nso) == sizeof(header) && fclose(nso) == 0);
-    profile.has_build_id = 1;
-    profile.build_id[0] = 0x12;
-    assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_INVALID);
+    assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_CONFLICT);
+    assert(o2n_cheats_last_detail()->kind == O2N_CHEATS_DETAIL_ENTRY_CONFLICT &&
+           !strcmp(o2n_cheats_last_detail()->entry, "跳跃"));
     assert(!recovery);
-    profile.build_id[0] = 0x11;
+    selection[1] = 0;
+    snprintf(path, sizeof(path), "%s/games/beta/game.ini", root);
+    struct stat before, after;
+    assert(stat(path, &before) == 0);
     assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_OK);
-    assert(!recovery);
-    for (size_t i = 3; i < sizeof(paths) / sizeof(paths[0]); ++i) {
-        O2nCheatsIni ini;
+    assert(stat(path, &after) == 0);
+    assert(before.st_ino == after.st_ino && before.st_mtime == after.st_mtime);
+    O2nCheatsIni ini;
+    assert(o2n_cheats_read(patches, &ini) == O2N_CHEATS_OK);
+    assert(strstr(ini.data, "module_id = main 11000000000000000000000000000000\n"));
+    free(ini.data);
+    assert(rename(patches, backup) == 0);
+    assert(o2n_cheats_load_sd(root, "beta", &profile, loaded, &different) == O2N_CHEATS_OK);
+    assert(loaded[0] == 1 && !different && access(patches, F_OK) == 0);
+    snprintf(path, sizeof(path), "%s/games/beta/updates/20/exefs", root);
+    assert(make_directory(path) == 0);
+    char update[256];
+    snprintf(update, sizeof(update), "%s/games/beta/updates/20/exefs/main", root);
+    write_file(update, "invalid");
+    assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_INVALID);
+    header[0x40] = 0xcd;
+    nso = fopen(update, "wb");
+    assert(nso && fwrite(header, 1, sizeof(header), nso) == sizeof(header) && fclose(nso) == 0);
+    assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_OK);
+    assert(o2n_cheats_read(patches, &ini) == O2N_CHEATS_OK);
+    assert(strstr(ini.data, "module_id = main cd000000000000000000000000000000\n"));
+    free(ini.data);
+    assert(remove(update) == 0 && rmdir(path) == 0);
+    assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_OK);
+    profile.has_build_id = 1;
+    profile.build_id[0] = 0x11;
+    header[0x40] = 0x12;
+    nso = fopen(nso_path, "wb");
+    assert(nso && fwrite(header, 1, sizeof(header), nso) == sizeof(header) && fclose(nso) == 0);
+    assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_INVALID);
+    profile.has_build_id = 0;
+    selection[0] = 0;
+    assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_OK);
+    assert(access(patches, F_OK) != 0);
+    selection[0] = 1;
+    for (size_t i = 3; i < 5; ++i) {
         snprintf(path, sizeof(path), "%s/%s", root, paths[i]);
-        assert(o2n_cheats_read(path, &ini) == O2N_CHEATS_OK);
-        assert(strstr(ini.data, originals[i]));
-        assert(o2n_cheats_load_block(&profile, &ini, loaded) == O2N_CHEATS_OK && loaded[0] == 1);
+        O2nCheatsIni original = {(char *)originals[i], strlen(originals[i])};
+        assert(o2n_cheats_set_block(&profile, selection, &original, &ini) == O2N_CHEATS_OK);
+        write_file(path, ini.data);
         free(ini.data);
     }
-    snprintf(path, sizeof(path), "%s/games/beta/updates/30/game.ini", root);
-    O2nCheatsIni missing;
-    assert(o2n_cheats_read(path, &missing) == O2N_CHEATS_MISSING);
+    assert(o2n_cheats_load_sd(root, "beta", &profile, loaded, &different) == O2N_CHEATS_OK);
+    assert(loaded[0] == 1 && different);
+    assert(o2n_cheats_save_sd(root, "beta", &profile, loaded, &recovery) == O2N_CHEATS_OK);
+    assert(o2n_cheats_load_sd(root, "beta", &profile, loaded, &different) == O2N_CHEATS_OK);
+    assert(!different && loaded[0] == 1);
+    for (size_t i = 3; i < 6; ++i) {
+        snprintf(path, sizeof(path), "%s/%s", root, paths[i]);
+        assert(o2n_cheats_read(path, &ini) == O2N_CHEATS_OK && !strcmp(ini.data, originals[i]));
+        free(ini.data);
+    }
+    write_file(path, "# BEGIN O2N-CHEATS\npatch = main+0x4 0x1 0x3\n# END O2N-CHEATS\n");
+    assert(o2n_cheats_load_sd(root, "beta", &profile, loaded, &different) == O2N_CHEATS_OK);
+    assert(loaded[0] == 1 && different);
+    write_file(patches, "end\n");
+    assert(o2n_cheats_load_sd(root, "beta", &profile, loaded, &different) == O2N_CHEATS_CONFLICT);
+    assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_CONFLICT);
+    assert(o2n_cheats_last_detail()->kind == O2N_CHEATS_DETAIL_STALE_BLOCK);
+    write_file(backup, "old");
+    assert(o2n_cheats_save_sd(root, "beta", &profile, NULL, &recovery) == O2N_CHEATS_OK);
+    assert(access(patches, F_OK) != 0 && access(backup, F_OK) != 0);
+    assert(o2n_cheats_read(path, &ini) == O2N_CHEATS_OK && !ini.size);
+    free(ini.data);
+    write_file(path, originals[5]);
     selection[0] = 0;
     assert(remove(nso_path) == 0);
     assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_OK);
@@ -330,18 +506,14 @@ static void test_storage(void)
     nso = fopen(nso_path, "wb");
     assert(nso && fwrite(header, 1, sizeof(header), nso) == sizeof(header) && fclose(nso) == 0);
     assert(o2n_cheats_save_sd(root, "beta", &profile, selection, &recovery) == O2N_CHEATS_OK);
-    for (size_t i = 3; i < sizeof(paths) / sizeof(paths[0]); ++i) {
-        O2nCheatsIni ini;
-        snprintf(path, sizeof(path), "%s/%s", root, paths[i]);
-        assert(o2n_cheats_read(path, &ini) == O2N_CHEATS_OK);
-        assert(strstr(ini.data, "# O2N-CHEATS startup"));
-        assert(o2n_cheats_load_block(&profile, &ini, loaded) == O2N_CHEATS_OK);
-        assert(!memcmp(selection, loaded, sizeof(loaded)));
-        free(ini.data);
-    }
+    assert(o2n_cheats_read(patches, &ini) == O2N_CHEATS_OK);
+    assert(strstr(ini.data, "# O2N-CHEATS startup"));
+    assert(o2n_cheats_load_patches(&profile, &ini, loaded) == O2N_CHEATS_OK);
+    assert(!memcmp(selection, loaded, sizeof(loaded)));
+    free(ini.data);
     assert(remove(nso_path) == 0);
     assert(o2n_cheats_save_sd(root, "beta", &profile, NULL, &recovery) == O2N_CHEATS_OK);
-    assert(!recovery);
+    assert(!recovery && access(patches, F_OK) != 0);
     for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); ++i) {
         O2nCheatsIni ini;
         snprintf(path, sizeof(path), "%s/%s", root, paths[i]);
@@ -366,9 +538,11 @@ static void test_language(void)
     const unsigned counts[] = {11, 4, 23};
     O2nCheatProfile profile;
     assert(!strcmp(o2n_text(UI_Status), "Status"));
+    assert(!strcmp(o2n_text(UI_Toggles), "O2NX-Cheats Live Toggles"));
     for (int zh = 0; zh <= 1; ++zh) {
         if (zh) {
-            assert(o2n_lang_load("lang/O2N-Cheats/zh-Hans.ini"));
+            assert(o2n_lang_load("lang/O2NX-Cheats/zh-Hans.ini"));
+            assert(!strcmp(o2n_text(UI_Toggles), "O2NX-Cheats 实时开关"));
 #define O2N_STRING(key, english_text) assert(strcmp(o2n_text(UI_##key), english_text));
 #include "strings.def"
 #undef O2N_STRING
@@ -398,7 +572,7 @@ static void test_language(void)
     assert(!fclose(file));
     assert(o2n_lang_load(partial));
     assert(!strcmp(o2n_text(UI_Status), "状态"));
-    assert(!strcmp(o2n_text(UI_Save), "Save Block (+)"));
+    assert(!strcmp(o2n_text(UI_Save), "Save Patches (+)"));
     assert(!strcmp(o2n_text(UI_Games), "Select Game"));
     assert(!remove(partial));
     assert(!o2n_lang_load(".build/no-such-language.ini"));
@@ -415,7 +589,7 @@ static void test_bananza_round_trip(void)
     assert(o2n_cheats_read("examples/donkey-kong-bananza/cheats.ini", &ini) == O2N_CHEATS_OK);
     assert(o2n_cheats_parse(&ini, &profile) == O2N_CHEATS_OK);
     free(ini.data);
-    assert(profile.count == 23);
+    assert(profile.count == 23 && profile.has_build_id);
 
     /* Ensure Bananza cheats do not collide with the Ounce2NX profile cave (0x120..0xb10). */
     O2nCheatsIni game_ini = INI("code = cave+0x700 0x5100056a 0x937d7d2c 0x71000d7f 0xfa50a988\n"
@@ -432,6 +606,11 @@ static void test_bananza_round_trip(void)
     assert(o2n_cheats_load_block(&profile, &stale, loaded) == O2N_CHEATS_CONFLICT);
     assert(o2n_cheats_last_detail()->kind == O2N_CHEATS_DETAIL_STALE_BLOCK);
     free(out.data);
+    assert(o2n_cheats_format_patches(&profile, selection, profile.build_id, NULL, 0, &out) == O2N_CHEATS_OK);
+    assert(strstr(out.data, "module_id = main e25c90c1c136638885659fd55bf8a03b\n"));
+    assert(o2n_cheats_load_patches(&profile, &out, loaded) == O2N_CHEATS_OK);
+    assert(!memcmp(loaded, selection, sizeof(selection)));
+    free(out.data);
     o2n_cheats_free_profile(&profile);
 }
 
@@ -443,6 +622,9 @@ int main(void)
     test_bananza_round_trip();
     test_blocks_and_conflicts();
     test_controls();
+    test_patches();
+    test_example_patches();
+    test_patch_limits();
     test_storage();
     puts("test_cheats_ini: passed");
     return 0;

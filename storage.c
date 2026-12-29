@@ -291,13 +291,17 @@ static O2nCheatsResult list_configs(const char *game, Config *files, unsigned *c
 }
 
 static O2nCheatsResult check_build(const char *game, char active[PATH_CAPACITY],
-                                   const O2nCheatProfile *profile)
+                                   const O2nCheatProfile *profile, unsigned char build[32])
 {
     if (!*active) {
         if (!join(active, game, "base/exefs/main")) {
             return O2N_CHEATS_INVALID;
         }
-        if (!regular_file(active) && !join(active, game, "exefs/main")) {
+        int exists = regular_file(active);
+        if (exists < 0) {
+            return O2N_CHEATS_IO;
+        }
+        if (!exists && !join(active, game, "exefs/main")) {
             return O2N_CHEATS_INVALID;
         }
     }
@@ -311,16 +315,32 @@ static O2nCheatsResult check_build(const char *game, char active[PATH_CAPACITY],
     if (fclose(file) != 0 || failed) {
         return O2N_CHEATS_IO;
     }
-    return complete && !memcmp(header, "NSO0", 4) &&
-           !memcmp(header + 0x40, profile->build_id, sizeof(profile->build_id))
-           ? O2N_CHEATS_OK : O2N_CHEATS_INVALID;
+    if (!complete || memcmp(header, "NSO0", 4) ||
+        (profile->has_build_id && memcmp(header + 0x40, profile->build_id, 32))) {
+        return O2N_CHEATS_INVALID;
+    }
+    memcpy(build, header + 0x40, 32);
+    return O2N_CHEATS_OK;
+}
+
+static O2nCheatsResult read_patches(Config *patches, const O2nCheatProfile *profile,
+                                   O2nCheatSelection selection)
+{
+    O2nCheatsResult result = read_config(patches->path, &patches->old);
+    if (result == O2N_CHEATS_OK || result == O2N_CHEATS_INVALID) {
+        return o2n_cheats_load_patches(profile, &patches->old, selection);
+    }
+    return result == O2N_CHEATS_MISSING ? O2N_CHEATS_OK : result;
 }
 
 O2nCheatsResult o2n_cheats_load_sd(const char *root, const char *folder, const O2nCheatProfile *profile,
                                   O2nCheatSelection selection, int *different)
 {
     char game[PATH_CAPACITY], active[PATH_CAPACITY];
-    if (!profile || !selection || !different || !game_path(game, root, folder)) {
+    Config patches = {0};
+    o2n_cheats_clear_detail();
+    if (!profile || !selection || !different || !game_path(game, root, folder) ||
+        !join(patches.path, game, "patches.ini")) {
         return O2N_CHEATS_INVALID;
     }
     memset(selection, 0, sizeof(O2nCheatSelection));
@@ -329,19 +349,26 @@ O2nCheatsResult o2n_cheats_load_sd(const char *root, const char *folder, const O
     if (!files) {
         return O2N_CHEATS_NO_MEMORY;
     }
-    unsigned count;
-    O2nCheatsResult result = list_configs(game, files, &count, active);
+    O2nCheatsResult result = read_patches(&patches, profile, selection);
+    int selected = patches.old.data != NULL;
+    free(patches.old.data);
+    unsigned count = 0;
+    if (result == O2N_CHEATS_OK) {
+        result = list_configs(game, files, &count, active);
+    }
     for (unsigned i = 0; i < count && result == O2N_CHEATS_OK; ++i) {
         O2nCheatsIni ini;
         result = read_config(files[i].path, &ini);
-        if (result == O2N_CHEATS_OK) {
-            O2nCheatSelection current;
-            result = o2n_cheats_load_block(profile, &ini, current);
-            if (result == O2N_CHEATS_OK) {
-                if (i == 0) {
-                    memcpy(selection, current, sizeof(current));
-                } else {
-                    *different |= memcmp(selection, current, sizeof(current)) != 0;
+        if (result == O2N_CHEATS_MISSING) {
+            result = O2N_CHEATS_OK;
+        } else if (result == O2N_CHEATS_OK) {
+            size_t start, end;
+            result = o2n_cheats_block(&ini, &start, &end);
+            if (result == O2N_CHEATS_OK && start != end) {
+                *different = 1;
+                if (!selected) {
+                    result = o2n_cheats_load_block(profile, &ini, selection);
+                    selected = 1;
                 }
             }
         }
@@ -426,8 +453,10 @@ O2nCheatsResult o2n_cheats_save_sd(const char *root, const char *folder, const O
                                   const O2nCheatSelection selection, int *recovery_needed)
 {
     char game[PATH_CAPACITY], active[PATH_CAPACITY];
+    Config patches = {0};
     o2n_cheats_clear_detail();
-    if (!profile || !recovery_needed || !game_path(game, root, folder)) {
+    if (!profile || !recovery_needed || !game_path(game, root, folder) ||
+        !join(patches.path, game, "patches.ini")) {
         return O2N_CHEATS_INVALID;
     }
     *recovery_needed = 0;
@@ -435,38 +464,62 @@ O2nCheatsResult o2n_cheats_save_sd(const char *root, const char *folder, const O
     if (!files) {
         return O2N_CHEATS_NO_MEMORY;
     }
-    unsigned count;
+    unsigned count = 0;
     int enabled = selection && profile->startup;
     for (unsigned i = 0; selection && i < profile->count && !enabled; ++i) {
         enabled = selection[i] != 0;
     }
-    O2nCheatsResult result = list_configs(game, files, &count, active);
-    if (result == O2N_CHEATS_OK && enabled && profile->has_build_id) {
-        result = check_build(game, active, profile);
+    O2nCheatSelection existing;
+    O2nCheatsResult result = enabled ? read_patches(&patches, profile, existing) : O2N_CHEATS_OK;
+    if (result == O2N_CHEATS_OK) {
+        result = list_configs(game, files, &count, active);
     }
+    const O2nCheatsIni *configs[CONFIG_LIMIT];
+    unsigned config_count = 0;
     size_t total = 0;
     for (unsigned i = 0; i < count && result == O2N_CHEATS_OK; ++i) {
         Config *file = &files[i];
         result = read_config(file->path, &file->old);
-        if (result == O2N_CHEATS_OK && enabled) {
-            O2nCheatSelection existing;
-            result = o2n_cheats_load_block(profile, &file->old, existing);
+        if (result == O2N_CHEATS_MISSING) {
+            result = O2N_CHEATS_OK;
+            continue;
         }
+        size_t start, end;
         if (result == O2N_CHEATS_OK) {
-            result = o2n_cheats_set_block(profile, selection, &file->old, &file->edited);
+            result = o2n_cheats_block(&file->old, &start, &end);
         }
-        if (result == O2N_CHEATS_OK) {
-            total += file->old.size + file->edited.size;
-            if (total > TOTAL_INI_LIMIT) {
-                result = O2N_CHEATS_INVALID;
-            } else if (file->old.size != file->edited.size ||
-                       memcmp(file->old.data, file->edited.data, file->old.size) != 0) {
+        if (result != O2N_CHEATS_OK) {
+            break;
+        }
+        configs[config_count++] = &file->old;
+        total += file->old.size;
+        if (start != end) {
+            result = o2n_cheats_set_block(profile, NULL, &file->old, &file->edited);
+            total += file->edited.size;
+            if (result == O2N_CHEATS_OK) {
                 result = stage(file, &file->edited);
             }
+        }
+        if (total > TOTAL_INI_LIMIT) {
+            result = O2N_CHEATS_INVALID;
+        }
+    }
+    if (result == O2N_CHEATS_OK && enabled) {
+        unsigned char build[32];
+        result = check_build(game, active, profile, build);
+        if (result == O2N_CHEATS_OK) {
+            result = o2n_cheats_format_patches(profile, selection, build, configs, config_count,
+                                              &patches.edited);
+        }
+        if (result == O2N_CHEATS_OK) {
+            result = stage(&patches, &patches.edited);
         }
     }
     for (unsigned i = 0; i < count && result == O2N_CHEATS_OK; ++i) {
         Config *file = &files[i];
+        if (!file->old.data) {
+            continue;
+        }
         if (!same_contents(file->path, &file->old)) {
             o2n_cheats_clear_detail();
             result = O2N_CHEATS_CONFLICT;
@@ -475,6 +528,30 @@ O2nCheatsResult o2n_cheats_save_sd(const char *root, const char *folder, const O
             file->published = result == O2N_CHEATS_OK;
         }
     }
+    /* Publish last so a failure can roll back just the legacy edits. */
+    if (result == O2N_CHEATS_OK) {
+        char backup[PATH_CAPACITY + 32];
+        if (!backup_name(patches.path, backup, sizeof(backup)) ||
+            regular_file(backup) < 0 || (remove(backup) != 0 && errno != ENOENT)) {
+            result = O2N_CHEATS_IO;
+        } else if (enabled) {
+            int unchanged = patches.old.data ? same_contents(patches.path, &patches.old) :
+                                               regular_file(patches.path) == 0;
+            if (unchanged) {
+                result = publish(&patches, recovery_needed);
+            } else {
+                result = O2N_CHEATS_CONFLICT;
+            }
+        } else if (regular_file(patches.path) < 0 ||
+                   (remove(patches.path) != 0 && errno != ENOENT)) {
+            result = O2N_CHEATS_IO;
+        }
+    }
+    if (*patches.temporary) {
+        remove(patches.temporary);
+    }
+    free(patches.old.data);
+    free(patches.edited.data);
     for (unsigned i = count; i > 0; --i) {
         Config *file = &files[i - 1];
         if (result != O2N_CHEATS_OK && file->published &&

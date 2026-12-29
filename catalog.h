@@ -62,6 +62,14 @@ O2nCheatsResult o2n_cheats_load_block(const O2nCheatProfile *profile, const O2nC
 /* A null selection removes the block, including any shared startup patches. */
 O2nCheatsResult o2n_cheats_set_block(const O2nCheatProfile *profile, const O2nCheatSelection selection,
                                     const O2nCheatsIni *ini, O2nCheatsIni *out);
+/* Pass the active NSO build ID and the existing game configurations. */
+O2nCheatsResult o2n_cheats_format_patches(const O2nCheatProfile *profile,
+                                        const O2nCheatSelection selection,
+                                        const unsigned char build[32],
+                                        const O2nCheatsIni *const configs[], unsigned count,
+                                        O2nCheatsIni *out);
+O2nCheatsResult o2n_cheats_load_patches(const O2nCheatProfile *profile, const O2nCheatsIni *ini,
+                                      O2nCheatSelection selection);
 const O2nCheatsDetail *o2n_cheats_last_detail(void);
 void o2n_cheats_clear_detail(void);
 

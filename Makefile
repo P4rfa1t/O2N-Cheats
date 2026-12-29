@@ -7,7 +7,7 @@ ifneq ($(wildcard $(DEVKITPRO)/libnx/switch_rules),)
 include $(DEVKITPRO)/libnx/switch_rules
 endif
 
-OUTPUT ?= build/O2N-Cheats
+OUTPUT ?= build/O2NX-Cheats
 LIBTESLA ?= external/libtesla
 COMMON := $(addprefix .build/,lang.o storage.o cheats_ini.o catalog.o)
 OVL_OBJECTS := .build/overlay.o .build/live.o $(COMMON)
@@ -26,18 +26,18 @@ ovl: $(OUTPUT).ovl
 
 OVERLAYS := dist/SD-Root/switch/.overlays
 stage-overlay: ovl
-	mkdir -p $(OVERLAYS)/lang/O2N-Cheats
-	cp $(OUTPUT).ovl $(OVERLAYS)/O2N-Cheats.ovl
-	cp lang/O2N-Cheats/zh-Hans.ini $(OVERLAYS)/lang/O2N-Cheats/
+	mkdir -p $(OVERLAYS)/lang/O2NX-Cheats
+	cp $(OUTPUT).ovl $(OVERLAYS)/O2NX-Cheats.ovl
+	cp lang/O2NX-Cheats/zh-Hans.ini $(OVERLAYS)/lang/O2NX-Cheats/
 
-$(OUTPUT).ovl: .build/O2N-Cheats-overlay.elf .build/O2N-Cheats.nacp
+$(OUTPUT).ovl: .build/O2NX-Cheats-overlay.elf .build/O2NX-Cheats.nacp
 	mkdir -p $(dir $@)
-	elf2nro $< $@ --nacp=.build/O2N-Cheats.nacp
+	elf2nro $< $@ --nacp=.build/O2NX-Cheats.nacp
 
-.build/O2N-Cheats.nacp: Makefile | .build
-	nacptool --create "O2N-Cheats" "Ounce2NX" "1.2.0" $@
+.build/O2NX-Cheats.nacp: Makefile | .build
+	nacptool --create "O2NX-Cheats" "Ounce2NX" "1.3.0" $@
 
-.build/O2N-Cheats-overlay.elf: $(OVL_OBJECTS)
+.build/O2NX-Cheats-overlay.elf: $(OVL_OBJECTS)
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
 # Match the upstream loop template's forward declaration. Keep libtesla's
